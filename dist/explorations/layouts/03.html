@@ -1,0 +1,204 @@
+<!-- Standalone exploration — not wired into the site.
+     Subject: AbcTrek layouts (see 01.html for the shared principles).
+     03 Contact sheet — browse in any order. A sticky map panel on the left;
+     every photo on the right is a frame that flies the map to its spot. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>03 Contact sheet — AbcTrek explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="trek.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --color-paper: var(--paper);
+    --color-paper-2: var(--paper-2);
+    --color-card: var(--card);
+    --color-ink: var(--ink);
+    --color-text: var(--text);
+    --color-muted: var(--muted);
+  }
+
+  .rail-btn { position: relative; display: grid; gap: 4px; padding: 8px 0 16px; text-align: left; color: var(--muted); cursor: pointer; transition: color 150ms ease; }
+  .rail-btn::after { content: ""; position: absolute; left: 0; right: 8px; bottom: 0; height: 2px; border-radius: 2px; background: var(--hairline); transition: background-color 150ms ease; }
+  .rail-btn[aria-current="true"] { color: var(--ink); }
+  .rail-btn[aria-current="true"]::after { background: var(--trail); }
+  @media (hover: hover) and (pointer: fine) {
+    .rail-btn:hover { color: var(--ink); }
+  }
+
+  .frame { display: block; overflow: hidden; border-radius: 2px; background: var(--paper-2); aspect-ratio: 1; cursor: zoom-in; }
+  .frame img { width: 100%; height: 100%; object-fit: cover; transition: opacity 150ms ease; }
+  /* While one frame is in focus, the others step back. */
+  .sheet:has(.frame:hover) .frame:not(:hover) img { opacity: 0.56; }
+  .frame-no { font-size: 11px; line-height: 16px; color: var(--muted); }
+
+  /* "Read the day" expands with the grid-rows trick, not a height animation. */
+  .more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 240ms var(--ease-out); }
+  .more > div { overflow: hidden; }
+  .more.is-open { grid-template-rows: 1fr; }
+  .toggle { font-size: 14px; line-height: 24px; color: var(--trail-ink); cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) {
+    .toggle:hover { text-decoration: underline; text-underline-offset: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .more, .frame img, .rail-btn, .rail-btn::after { transition: none; }
+  }
+</style>
+</head>
+<body class="bg-paper">
+
+<div class="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-12 pl-4 pr-12">
+  <aside class="sticky top-4 h-[calc(100dvh-32px)] overflow-hidden rounded-2xl bg-paper-2">
+    <div id="map" class="absolute inset-0"></div>
+  </aside>
+
+  <main class="pb-32 pt-16">
+    <header>
+      <p class="kicker text-muted">November 2017 · Kamal Nayan</p>
+      <h1 class="serif mt-4 text-[64px] leading-[72px] tracking-[-0.02em] text-ink">Annapurna Base Camp</h1>
+      <p class="mt-4 max-w-[56ch] text-[17px] leading-7">To ABC and back in eight days. Point at a frame to see where it was taken.</p>
+      <img src="../../img/journey/abc-82.jpg" alt="Annapurna South above the clouds" class="mt-10 aspect-[21/9] w-full rounded-lg object-cover">
+    </header>
+
+    <nav id="rail" class="sticky top-0 z-10 mt-12 grid grid-cols-8 bg-paper pt-4" aria-label="Days"></nav>
+    <div id="days"></div>
+  </main>
+</div>
+
+<script src="trek-data.js"></script>
+<script src="trek.js"></script>
+<script>
+(async function () {
+  const { DAYS, lerp, clamp, REDUCED } = Trek;
+  const model = await Trek.load();
+  const fmt = (m) => m.toLocaleString("en-US");
+  const photos = Trek.allPhotos();
+
+  // ---------- Day rail and day groups ----------
+  const rail = document.getElementById("rail");
+  const daysEl = document.getElementById("days");
+  DAYS.forEach((day, d) => {
+    const [a, b] = Trek.DAY_STOPS[d];
+    const from = model.stops[a];
+    const to = model.stops[b];
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "rail-btn";
+    btn.innerHTML = `<span class="serif tabular text-[20px] leading-6">${day.n}</span><span class="truncate pr-2 text-[12px] leading-4">${to.label}</span>`;
+    btn.setAttribute("aria-label", `Day ${day.n}: ${day.title}`);
+    btn.addEventListener("click", () => {
+      const top = sectionEls[d].getBoundingClientRect().top + scrollY - rail.offsetHeight - 16;
+      scrollTo({ top, behavior: REDUCED ? "auto" : "smooth" });
+    });
+    rail.appendChild(btn);
+
+    const [first, ...rest] = day.paras;
+    const section = document.createElement("section");
+    section.className = "day pt-16";
+    section.innerHTML = `
+      <div class="flex items-baseline justify-between gap-8">
+        <div>
+          <p class="kicker text-muted">Day ${String(day.n).padStart(2, "0")}</p>
+          <h2 class="serif mt-2 text-[32px] leading-10 text-ink">${day.title}</h2>
+        </div>
+        <p class="tabular shrink-0 text-[14px] leading-6 text-muted">${from.label} ${fmt(from.alt)} → ${to.label} ${fmt(to.alt)} m</p>
+      </div>
+      <div class="prose mt-4"><p>${first}</p></div>
+      ${rest.length ? `
+        <div class="more" id="more-${d}"><div class="prose">${rest.map((p) => `<p class="pt-4">${p}</p>`).join("")}</div></div>
+        <button type="button" class="toggle mt-2" aria-expanded="false" aria-controls="more-${d}">Read the day</button>` : ""}
+      <div class="sheet mt-6 grid grid-cols-4 gap-x-2 gap-y-4"></div>`;
+    const toggle = section.querySelector(".toggle");
+    toggle?.addEventListener("click", () => {
+      const open = toggle.getAttribute("aria-expanded") !== "true";
+      toggle.setAttribute("aria-expanded", open);
+      toggle.textContent = open ? "Show less" : "Read the day";
+      section.querySelector(".more").classList.toggle("is-open", open);
+    });
+    const sheet = section.querySelector(".sheet");
+    if (!day.photos.length) sheet.remove();
+    day.photos.forEach(([file, pos, alt], i) => {
+      const index = photos.findIndex((p) => p.day === d && p.file === file);
+      const cell = document.createElement("div");
+      cell.innerHTML = `
+        <button type="button" class="frame" aria-label="Open photo ${i + 1} of day ${day.n}">
+          <img src="${Trek.ROOT}img/journey/${file}" alt="${alt}" loading="lazy" decoding="async">
+        </button>
+        <p class="frame-no tabular mt-1">${day.n}·${String(i + 1).padStart(2, "0")}</p>`;
+      const frame = cell.firstElementChild;
+      frame.addEventListener("click", () => Trek.lightbox().open(photos, index));
+      frame.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "mouse") focusPhoto(index);
+      });
+      frame.addEventListener("pointerleave", () => focusPhoto(null));
+      frame.addEventListener("focus", () => focusPhoto(index));
+      frame.addEventListener("blur", () => focusPhoto(null));
+      sheet.appendChild(cell);
+    });
+    daysEl.appendChild(section);
+  });
+  const sectionEls = [...daysEl.querySelectorAll(".day")];
+  const railBtns = [...rail.children];
+
+  // ---------- Map ----------
+  const map = Trek.createMap(document.getElementById("map"), model);
+
+  // Frame a day: its part of the route fills about 60% of the panel.
+  function dayView(d) {
+    const [a, b] = Trek.dayRange(model, d);
+    const pts = [];
+    for (let i = 0; i <= 24; i++) pts.push(Trek.pointAt(model, lerp(a, b, i / 24)));
+    const xs = pts.map((p) => p.x);
+    const ys = pts.map((p) => p.y);
+    const w = Math.max(...xs) - Math.min(...xs) || 1;
+    const h = Math.max(...ys) - Math.min(...ys) || 1;
+    return {
+      x: (Math.max(...xs) + Math.min(...xs)) / 2,
+      y: (Math.max(...ys) + Math.min(...ys)) / 2,
+      zoom: clamp(Math.min(model.width / w, model.height / h) * 0.6, 1.2, 4),
+    };
+  }
+
+  let day = -1;
+  let focused = null;
+  let first = true;
+
+  function focusPhoto(index) {
+    focused = index;
+    update();
+  }
+
+  function update() {
+    const reading = Trek.readingPosition(sectionEls, 0.4);
+    // A focused frame wins over the reading line, even from another day.
+    const index = focused != null ? photos[focused].day : reading.index;
+    const fraction = index === reading.index ? reading.fraction : 1;
+    if (index !== day) {
+      day = index;
+      railBtns.forEach((b, i) => b.setAttribute("aria-current", i === index));
+      map.setPins(
+        photos
+          .map((p, i) => ({ ...p, i }))
+          .filter((p) => p.day === index)
+          .map((p) => ({ id: p.i, ...Trek.pointAt(model, Trek.photoLen(model, index, p.pos)) }))
+      );
+    }
+    const range = Trek.dayRange(model, index);
+    map.setProgress(lerp(range[0], range[1], fraction), range);
+    map.setActivePin(focused);
+    map.look(focused != null ? { len: Trek.photoLen(model, index, photos[focused].pos), zoom: 4.5 } : dayView(index));
+    if (first) {
+      map.jump();
+      first = false;
+    }
+  }
+
+  Trek.onScrollFrame(update);
+})();
+</script>
+</body>
+</html>

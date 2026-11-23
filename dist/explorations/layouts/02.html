@@ -1,0 +1,240 @@
+<!-- Standalone exploration — not wired into the site.
+     Subject: AbcTrek layouts (see 01.html for the shared principles).
+     02 Pinned to the map — the map is the page. Story cards float over it on
+     the left. The photo at the reading line opens as a polaroid on its pin. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>02 Pinned to the map — AbcTrek explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="trek.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --color-paper: var(--paper);
+    --color-card: var(--card);
+    --color-ink: var(--ink);
+    --color-text: var(--text);
+    --color-muted: var(--muted);
+  }
+
+  .rise > * {
+    animation: rise-in 600ms var(--ease-out) both;
+    animation-delay: calc(200ms + var(--n, 0) * 90ms);
+  }
+  @keyframes rise-in {
+    from { opacity: 0; translate: 0 8px; filter: blur(2px); }
+  }
+
+  .card { background: var(--card); border-radius: 16px; box-shadow: var(--shadow-card); }
+
+  .thumb { display: block; overflow: hidden; border-radius: 4px; background: var(--paper-2); cursor: zoom-in; aspect-ratio: 3 / 2; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb.is-active { outline: 2px solid var(--pin); outline-offset: 2px; }
+
+  /* The polaroid grows from its pin: bottom-center origin, scale from 0.96,
+     200ms ease-out. A transition, so a fast scroll can reverse it. */
+  .polaroid {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 224px;
+    padding: 8px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+    transform-origin: 50% 100%;
+    opacity: 0;
+    scale: 0.96;
+    transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out);
+  }
+  .polaroid.is-on { opacity: 1; scale: 1; }
+  .polaroid::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -8px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    rotate: 45deg;
+    translate: -50% 0;
+    border-radius: 2px;
+  }
+  .polaroid img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 4px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rise > * { animation: none; }
+    .polaroid { transition: none; }
+  }
+</style>
+</head>
+<body class="bg-paper">
+
+<div id="map" class="fixed inset-0"></div>
+<div class="pointer-events-none fixed inset-0 z-10">
+  <figure id="polaroid" class="polaroid" aria-hidden="true">
+    <img alt="">
+    <figcaption id="polaroid-caption" class="mt-2 px-1 text-[13px] leading-5 text-text"></figcaption>
+  </figure>
+</div>
+
+<main id="story" class="relative z-20 w-[440px] pl-6">
+  <section class="intro flex min-h-dvh flex-col justify-center pb-16">
+    <div class="rise">
+      <h1 class="serif text-[72px] leading-[80px] tracking-[-0.02em] text-ink">Annapurna Base Camp</h1>
+      <p class="kicker mt-6 text-text" style="--n:1">To ABC and back in eight days</p>
+      <p class="mt-2 text-[15px] text-muted" style="--n:2"><em>by</em> Kamal Nayan · November 2017</p>
+    </div>
+  </section>
+</main>
+
+<script src="trek-data.js"></script>
+<script src="trek.js"></script>
+<script>
+(async function () {
+  const { DAYS, lerp } = Trek;
+  const model = await Trek.load();
+  const fmt = (m) => m.toLocaleString("en-US");
+  const photos = Trek.allPhotos();
+  const ZOOM = [1.8, 3.2, 3.2, 2.6, 2.8, 1.8, 2.6, 2.2];
+
+  // ---------- Story cards ----------
+  const story = document.getElementById("story");
+  DAYS.forEach((day, d) => {
+    const [a, b] = Trek.DAY_STOPS[d];
+    const from = model.stops[a];
+    const to = model.stops[b];
+    const section = document.createElement("section");
+    section.className = "day pb-[48dvh]";
+    section.innerHTML = `
+      <article class="card p-8">
+        <p class="kicker text-muted">Day ${String(day.n).padStart(2, "0")}</p>
+        <h2 class="serif mt-2 text-[32px] leading-10 text-ink">${day.title}</h2>
+        <p class="tabular mt-2 text-[14px] leading-6 text-muted">${from.label} → ${to.label} · ${fmt(to.alt)} m</p>
+        <div class="prose mt-6">${day.paras.map((p) => `<p>${p}</p>`).join("")}</div>
+        <div class="mt-8 grid grid-cols-2 gap-2"></div>
+      </article>`;
+    const grid = section.querySelector(".grid");
+    if (!day.photos.length) grid.remove();
+    day.photos.forEach(([file, pos, alt], i) => {
+      const index = photos.findIndex((p) => p.day === d && p.file === file);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "thumb";
+      btn.dataset.index = index;
+      btn.setAttribute("aria-label", `Open photo ${i + 1} of day ${day.n}`);
+      btn.innerHTML = `<img src="${Trek.ROOT}img/journey/${file}" alt="${alt}" loading="lazy" decoding="async">`;
+      btn.addEventListener("click", () => Trek.lightbox().open(photos, index));
+      btn.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "mouse") setHover(index);
+      });
+      btn.addEventListener("pointerleave", () => setHover(null));
+      grid.appendChild(btn);
+    });
+    story.appendChild(section);
+  });
+  const sections = [...story.querySelectorAll("section")];
+  const thumbs = [...story.querySelectorAll(".thumb")];
+
+  // ---------- Map and polaroid ----------
+  const polaroid = document.getElementById("polaroid");
+  const polaroidImg = polaroid.querySelector("img");
+  const polaroidCaption = document.getElementById("polaroid-caption");
+  let shownIndex = null;
+
+  const map = Trek.createMap(document.getElementById("map"), model, {
+    onDraw() {
+      const pin = map && map.pins.find((p) => p.id === shownIndex);
+      if (!pin) return;
+      polaroid.style.translate = `calc(${pin.screen.x}px - 50%) calc(${pin.screen.y}px - 100% - 16px)`;
+    },
+  });
+
+  // The camera centers the open area to the right of the story column.
+  const focusX = () => {
+    const right = story.getBoundingClientRect().right;
+    return (right + (innerWidth - right) / 2) / innerWidth;
+  };
+
+  let day = -1;
+  let hoverIndex = null;
+  let scrollIndex = null;
+  let first = true;
+
+  function showPhoto(index) {
+    if (index === shownIndex) return;
+    shownIndex = index;
+    map.setActivePin(index);
+    thumbs.forEach((t) => t.classList.toggle("is-active", +t.dataset.index === index));
+    if (index == null) {
+      polaroid.classList.remove("is-on");
+      return;
+    }
+    polaroidImg.src = photos[index].src;
+    polaroidCaption.textContent = photos[index].alt;
+    polaroidCaption.hidden = !photos[index].alt;
+    polaroid.classList.remove("is-on");
+    requestAnimationFrame(() => polaroid.classList.add("is-on"));
+  }
+
+  function setHover(index) {
+    hoverIndex = index;
+    update();
+  }
+
+  function update() {
+    const { index, fraction } = Trek.readingPosition(sections, 0.5);
+    const d = index - 1;
+
+    if (d < 0) {
+      // Intro: the whole route, nothing walked yet.
+      map.setProgress(0);
+      map.setPins([]);
+      day = -1;
+      map.look({ x: model.width / 2 - 120, y: model.height / 2, zoom: 1.4, ax: focusX(), ay: 0.5 });
+      showPhoto(null);
+    } else {
+      if (d !== day) {
+        day = d;
+        map.setPins(
+          photos
+            .map((p, i) => ({ ...p, i }))
+            .filter((p) => p.day === d)
+            .map((p) => ({ id: p.i, ...Trek.pointAt(model, Trek.photoLen(model, d, p.pos)) }))
+        );
+        shownIndex = undefined;
+      }
+      const range = Trek.dayRange(model, d);
+      const len = lerp(range[0], range[1], fraction);
+      map.setProgress(len, range);
+
+      // The photo nearest the reading line, inside this day's card.
+      let best = null;
+      let bestD = 160;
+      sections[index].querySelectorAll(".thumb").forEach((t) => {
+        const r = t.getBoundingClientRect();
+        const dist = Math.abs(r.top + r.height / 2 - innerHeight / 2);
+        if (dist < bestD) {
+          bestD = dist;
+          best = +t.dataset.index;
+        }
+      });
+      scrollIndex = best;
+      const active = hoverIndex ?? scrollIndex;
+      showPhoto(active);
+      const at = active != null ? Trek.photoLen(model, d, photos[active].pos) : len;
+      map.look({ len: at, zoom: ZOOM[d], ax: focusX(), ay: 0.56 });
+    }
+    if (first) {
+      map.jump();
+      first = false;
+    }
+  }
+
+  Trek.onScrollFrame(update);
+})();
+</script>
+</body>
+</html>

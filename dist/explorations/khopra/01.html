@@ -1,0 +1,249 @@
+<!-- Standalone exploration — not wired into the site.
+     01 Trail — the original idea with real GPS: the story scrolls in a column,
+     the map stays, and the walker moves to the place of the photo you read. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>01 Trail — Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="khopra.css">
+<style>
+  .map { position: fixed; inset: 0; }
+
+  /* The readout: where the walker is now. */
+  .readout { position: fixed; z-index: 2; top: 24px; right: 24px; display: grid; gap: 4px; padding: 16px 24px; border-radius: 16px; background: rgb(253 252 236 / 0.9); box-shadow: var(--shadow-card); font-size: 13px; line-height: 16px; color: var(--pin); opacity: 0; translate: 0 -8px; transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+  .readout[data-on] { opacity: 1; translate: 0; }
+  .readout b { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 32px; color: var(--ink); }
+  .readout span { display: flex; gap: 16px; }
+  .readout i { font-style: normal; }
+
+  /* The photo that belongs to the walker's place. */
+  .thumb { width: 0; height: 0; }
+  .thumb img { position: absolute; max-width: none; left: -64px; bottom: 16px; width: 128px; height: 96px; object-fit: cover; border-radius: 8px; border: 4px solid #fff; box-shadow: var(--shadow-card); transform-origin: 50% 100%; opacity: 0; scale: 0.9; transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out); }
+  .thumb[data-on] img { opacity: 1; scale: 1; }
+
+  .hero { position: relative; z-index: 1; display: flex; align-items: flex-end; min-height: 100dvh; padding: 32px; pointer-events: none; }
+  .hero-card { max-width: 520px; padding: 40px; border-radius: 16px; background: var(--paper); box-shadow: var(--shadow-card); pointer-events: auto; }
+  .hero-card h1 { margin-top: 16px; font-size: 56px; line-height: 64px; letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
+  .hero-card .by { margin-top: 16px; font-size: 15px; line-height: 24px; color: var(--muted); }
+  .hero-card .prose { margin-top: 24px; }
+  .rise > * { animation: rise 600ms var(--ease-out) both; animation-delay: calc(150ms + var(--n, 0) * 80ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } }
+
+  .story { position: relative; z-index: 1; width: 520px; margin: 0 0 0 32px; padding: 0 32px; background: var(--paper); box-shadow: var(--shadow-card); border-radius: 16px 16px 0 0; }
+  .day { padding: 96px 0 64px; }
+  .day + .day { border-top: 1px solid var(--hairline); }
+  .day h2 { margin-top: 8px; font-size: 32px; line-height: 40px; color: var(--ink); text-wrap: balance; }
+  .kicker { color: var(--trail-ink); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 24px 0 32px; padding: 16px 0; border-block: 1px solid var(--hairline); font-size: 13px; line-height: 16px; }
+  .stats div { display: grid; gap: 4px; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .blocks { display: grid; gap: 32px; }
+  .blocks p + p { margin-top: 0; }
+  .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .photos button { grid-column: span 2; border-radius: 4px; overflow: hidden; background: var(--paper-2); transition: scale 150ms var(--ease-out); }
+  .photos button.half { grid-column: span 1; }
+  .photos button:active { scale: 0.98; }
+  .photos img { width: 100%; outline: 1px solid rgb(0 0 0 / 0.06); outline-offset: -1px; }
+  .end { padding: 96px 0 128px; border-top: 1px solid var(--hairline); }
+  .end .credit { margin-top: 32px; font-size: 14px; line-height: 24px; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .map { position: sticky; top: 0; height: 44dvh; z-index: 2; border-bottom: 1px solid var(--hairline); }
+    .hero { min-height: 0; padding: 0; }
+    .hero-card { max-width: none; padding: 32px 16px 48px; border-radius: 0; box-shadow: none; }
+    .hero-card h1 { font-size: 40px; line-height: 48px; }
+    .story { width: auto; margin: 0; padding: 0 16px; box-shadow: none; border-radius: 0; }
+    .readout { position: fixed; top: 8px; right: 8px; padding: 8px 16px; border-radius: 8px; z-index: 3; }
+    .readout b { font-size: 16px; line-height: 24px; }
+    .day { padding: 64px 0 48px; }
+    .thumb { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise > * { animation: none; }
+    .readout, .thumb img { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="map" id="map" role="img" aria-label="Map of the walk from Ghandruk to Khopra Ridge and down to Ghara"></div>
+<div class="readout tabular" id="readout" aria-hidden="true"><b></b><span><i></i><i></i><i></i></span></div>
+
+<header class="hero">
+  <div class="hero-card rise">
+    <p class="kicker" style="--n:0" id="dates"></p>
+    <h1 class="serif" style="--n:1" id="title"></h1>
+    <p class="by" style="--n:2">by Kamal Nayan · six days on foot, one cyclone</p>
+    <div class="prose" style="--n:3" id="intro"></div>
+  </div>
+</header>
+
+<main class="story" id="story"></main>
+
+<script src="data.js"></script>
+<script src="khopra.js"></script>
+<script>
+const { D, days, el } = K;
+const desktop = () => innerWidth > 900;
+const pad = () => (desktop() ? [96, 96, 96, 680] : [32, 32, 32, 32]);
+
+document.getElementById("dates").textContent = D.dates;
+document.getElementById("title").textContent = D.title;
+K.paras(D.intro, document.getElementById("intro"));
+
+// ---------- Story ----------
+const story = document.getElementById("story");
+const lightbox = K.createLightbox();
+const sections = [];
+for (const day of days) {
+  const sec = el("section", { class: "day", "data-day": day.n }, story);
+  el("p", { class: "kicker", text: `Day ${day.n} · ${K.dateLabel(day)}` }, sec);
+  el("h2", { class: "serif", text: day.route }, sec);
+  const dl = el("dl", { class: "stats" }, sec);
+  for (const [k, v] of K.dayStats(day)) el("div", { html: `<dt>${k}</dt><dd>${v}</dd>` }, dl);
+  const blocks = el("div", { class: "blocks prose" }, sec);
+  const anchors = [];
+  for (const b of day.blocks) {
+    if (b.p) el("p", { text: b.p }, blocks);
+    if (b.verse) el("blockquote", { class: "verse", lang: "hi", html: b.verse.join("<br>") + `<cite>– ${b.by}</cite>` }, blocks);
+    if (b.photos) {
+      const grid = el("div", { class: "photos" }, blocks);
+      const list = b.photos.map((id) => K.photoById[id]);
+      list.forEach((p, i) => {
+        // Two portrait photos share a row. A photo alone takes the row.
+        const tall = p.h > p.w;
+        const pair = tall && ((list[i + 1] && list[i + 1].h > list[i + 1].w) || (i > 0 && list[i - 1].h > list[i - 1].w));
+        const btn = el("button", { class: pair ? "half" : "", "aria-label": "Open photo: " + p.alt }, grid);
+        btn.appendChild(K.photoImg(p, { size: "auto", sizes: "(max-width: 900px) 100vw, 456px" }));
+        btn.onclick = () => lightbox.open(p.id);
+        anchors.push({ node: btn, photo: p, pos: Math.min(K.photoPos(p), K.dayEnd(day)) });
+      });
+    }
+  }
+  // The walker never goes back: a later photo holds the position of the one before it.
+  let max = 0;
+  for (const a of anchors) a.pos = max = Math.max(max, a.pos);
+  sections.push({ day, node: sec, anchors });
+}
+const end = el("section", { class: "end prose" }, story);
+K.paras(D.outro, end);
+el("p", { class: "credit", text: D.credit }, end);
+
+// ---------- Map ----------
+const map = K.createMap(document.getElementById("map"));
+const routes = K.drawRoutes(map);
+const tip = map.addMarker(0, 0, el("div", { class: "kmap-tip" }));
+const thumb = map.addMarker(0, 0, el("div", { class: "thumb", html: '<img alt="">' }));
+const pins = {};
+for (const p of K.photos) pins[p.id] = map.addMarker(p.x, p.y, el("div", { class: "kmap-pin", html: "<i></i>" }));
+const readout = document.getElementById("readout");
+const [rName, rAlt, rKm, rClock] = [readout.querySelector("b"), ...readout.querySelectorAll("i")];
+
+// Draw the trail up to a day and a position on that day's line.
+function drawTo(n, pos) {
+  for (const day of days) {
+    for (const key in day.tracks) {
+      const t = day.n < n ? 1 : day.n > n ? 0 : key === "main" ? K.clamp(pos) : K.clamp(pos - 1);
+      routes.walked[day.n + key].setAttribute("d", t > 0 ? K.pathD(day.tracks[key], 0, t) : "");
+    }
+  }
+  for (const id in pins) pins[id].el.style.opacity = current >= 0 && K.photoById[id].day <= n ? 1 : 0;
+}
+
+function walker(day, pos) {
+  if (!day.tracks.main) return { x: K.pokhara.x, y: K.pokhara.y, ele: 822, tr: null };
+  const tr = pos > 1 && day.tracks.eve ? day.tracks.eve : day.tracks.main;
+  return { ...K.at(tr, tr.key === "eve" ? pos - 1 : pos), tr };
+}
+
+let current = -2;
+let activePhoto = null;
+function setPhoto(p) {
+  if (p === activePhoto) return;
+  if (activePhoto) pins[activePhoto.id].el.removeAttribute("data-on");
+  activePhoto = p;
+  if (!p) return thumb.el.removeAttribute("data-on");
+  pins[p.id].el.setAttribute("data-on", "");
+  thumb.el.querySelector("img").src = K.src(p, "s");
+  thumb.x = p.x;
+  thumb.y = p.y;
+  thumb.el.setAttribute("data-on", "");
+}
+
+function update() {
+  const mid = innerHeight * (desktop() ? 0.55 : 0.75);
+  // The current day is the last section whose top has passed the line.
+  let n = -1;
+  for (const s of sections) if (s.node.getBoundingClientRect().top < mid) n = s.day.n;
+  if (n === -1) {
+    if (current !== -1) {
+      current = -1;
+      readout.removeAttribute("data-on");
+      setPhoto(null);
+      tip.el.style.opacity = 0;
+      map.fit(K.trekBounds, { pad: pad(), duration: 1200 });
+      if (introDone) drawTo(99, 0);
+    }
+    return;
+  }
+  const s = sections[n];
+  if (n !== current) {
+    current = n;
+    introDone = true;
+    map.fit(K.dayBounds(n), { pad: pad(), maxK: 3.2, duration: 1100 });
+    readout.setAttribute("data-on", "");
+    tip.el.style.opacity = 1;
+  }
+  // Find the two anchors around the line, then blend their positions.
+  const r = s.node.getBoundingClientRect();
+  const stops = [{ y: r.top, pos: 0, photo: null }];
+  for (const a of s.anchors) {
+    const b = a.node.getBoundingClientRect();
+    stops.push({ y: b.top + b.height / 2, pos: a.pos, photo: a.photo });
+  }
+  stops.push({ y: r.bottom, pos: K.dayEnd(s.day), photo: null });
+  let i = 0;
+  while (i < stops.length - 2 && stops[i + 1].y < mid) i++;
+  const a = stops[i], b = stops[i + 1];
+  const pos = K.lerp(a.pos, b.pos, K.clamp((mid - a.y) / Math.max(1, b.y - a.y)));
+  const near = Math.abs(mid - a.y) < Math.abs(b.y - mid) ? a : b;
+  setPhoto(near.photo);
+
+  drawTo(n, pos);
+  const w = walker(s.day, pos);
+  tip.x = w.x;
+  tip.y = w.y;
+  map.refresh(); // Place the markers again.
+  rName.textContent = `Day ${n} · ${s.day.from} → ${s.day.to}`;
+  rAlt.textContent = K.num(K.ft(w.ele)) + " ft";
+  rKm.textContent = w.tr ? (w.d / 1000).toFixed(1) + " km" : "";
+  rClock.textContent = w.tr ? K.clockAt(w.tr, w.sec) : "";
+}
+
+// ---------- Header: the whole route draws once ----------
+let introDone = K.REDUCED;
+map.fit(K.trekBounds, { pad: pad(), mode: "set" });
+drawTo(K.REDUCED ? 99 : -1, 0);
+if (!K.REDUCED) {
+  const walks = days.filter((d) => d.tracks.main);
+  const total = walks.reduce((sum, d) => sum + d.tracks.main.total, 0);
+  const start = performance.now() + 500;
+  (function frame(now) {
+    if (introDone) return;
+    const u = K.easeInOut(K.clamp((now - start) / 3200)) * total;
+    let acc = 0;
+    for (const d of walks) {
+      const len = d.tracks.main.total;
+      if (u <= acc + len || d === walks[walks.length - 1]) { drawTo(d.n, K.clamp((u - acc) / len)); break; }
+      acc += len;
+    }
+    if (u >= total) { introDone = true; drawTo(99, 0); }
+    else requestAnimationFrame(frame);
+  })(performance.now());
+}
+K.onScroll(update);
+</script>
+</body>
+</html>

@@ -1,0 +1,285 @@
+<!-- Standalone exploration — not wired into the site.
+     03 Day player — a photo opens the page. Each day has a player: press play,
+     the walker follows the GPS track, and the photo of each place shows beside
+     the map. The clock and the altitude come from the watch. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>03 Day player — Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="khopra.css">
+<style>
+  .wrap { max-width: 1184px; margin: 0 auto; padding: 0 32px; }
+
+  /* ---------- Header: the photo first, the words below it ---------- */
+  .hero-photo { position: relative; height: min(72dvh, 800px); overflow: hidden; background: var(--night); }
+  .hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
+  .hero-text { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; padding-top: 48px; padding-bottom: 32px; align-items: start; }
+  .hero-text .kicker { color: var(--trail-ink); }
+  .hero-text h1 { margin-top: 16px; font-size: 64px; line-height: 72px; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
+  .hero-text .by { margin-top: 16px; font-size: 15px; line-height: 24px; color: var(--muted); }
+  .hero-text .prose { padding-top: 32px; }
+  .rise > * { animation: rise 600ms var(--ease-out) both; animation-delay: calc(100ms + var(--n, 0) * 80ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } }
+  .hero-photo img { animation: settle 1400ms var(--ease-out) both; }
+  @keyframes settle { from { scale: 1.04; opacity: 0; } }
+
+  /* ---------- Day ---------- */
+  .day { padding-top: 128px; }
+  .day-head { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; }
+  .day-head .kicker { color: var(--trail-ink); }
+  .day-head h2 { margin-top: 8px; font-size: 48px; line-height: 56px; letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 13px; line-height: 16px; }
+  .stats div { display: grid; gap: 4px; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Player ---------- */
+  .player { margin-top: 48px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); overflow: hidden; }
+  .stage { display: grid; grid-template-columns: 2fr 3fr; height: min(64dvh, 640px); }
+  .stage .kmap { height: 100%; }
+  .shot { position: relative; background: var(--night); overflow: hidden; }
+  .shot button { position: absolute; inset: 0; width: 100%; }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 400ms ease; }
+  .shot img[data-on] { opacity: 1; }
+  .shot p { position: absolute; left: 16px; right: 16px; bottom: 16px; font-size: 13px; line-height: 16px; color: #e8e8e2; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); pointer-events: none; }
+  .controls { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; padding: 16px 24px; border-top: 1px solid var(--hairline); }
+  .play { min-width: 88px; height: 48px; padding: 0 24px; border-radius: 24px; background: var(--ink); color: var(--paper); font-size: 14px; font-weight: 600; transition: scale 150ms var(--ease-out), background-color 150ms; }
+  .play:active { scale: 0.96; }
+  .read { display: flex; gap: 16px; font-size: 13px; line-height: 16px; color: var(--text); }
+  .read b { font-weight: 600; color: var(--ink); min-width: 5ch; }
+  .read span { min-width: 9ch; text-align: right; }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 48px; margin: 0; background: none; cursor: pointer; --fill: 0%; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--trail-ink) var(--fill), var(--hairline) var(--fill)); }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--trail-ink) var(--fill), var(--hairline) var(--fill)); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--trail-ink); box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / 0.3); }
+  input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--trail-ink); box-shadow: 0 0 0 2px #fff, 0 1px 4px rgb(0 0 0 / 0.3); }
+
+  .body { display: grid; grid-template-columns: minmax(0, 62ch) 1fr; gap: 64px; margin-top: 64px; }
+  .body .prose { display: grid; gap: 28px; align-content: start; }
+  .body .prose p + p { margin-top: 0; }
+  /* The small frames: a second way into the photos of the day. */
+  .frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; align-content: start; }
+  .frames button { aspect-ratio: 1; border-radius: 4px; overflow: hidden; background: var(--paper-2); transition: scale 150ms var(--ease-out); }
+  .frames button:active { scale: 0.96; }
+  .frames img { width: 100%; height: 100%; object-fit: cover; outline: 1px solid rgb(0 0 0 / 0.06); outline-offset: -1px; }
+  .frames button[data-on] { outline: 2px solid var(--trail-ink); outline-offset: 2px; }
+
+  .end { margin-top: 128px; padding: 96px 0 128px; border-top: 1px solid var(--hairline); }
+  .end .credit { margin-top: 32px; font-size: 14px; line-height: 24px; color: var(--muted); max-width: 62ch; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .play:hover { background: color-mix(in oklch, var(--ink) 85%, white); }
+  }
+  @media (max-width: 900px) {
+    .wrap { padding: 0 16px; }
+    .hero-photo { height: 56dvh; }
+    .hero-text, .day-head, .body { grid-template-columns: 1fr; gap: 32px; }
+    .hero-text h1 { font-size: 40px; line-height: 48px; }
+    .hero-text .prose { padding-top: 0; }
+    .day { padding-top: 96px; }
+    .day-head h2 { font-size: 32px; line-height: 40px; }
+    .player { margin-inline: -16px; border-radius: 0; }
+    .stage { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: 88dvh; }
+    .controls { grid-template-columns: auto 1fr; gap: 16px; padding: 8px 16px 16px; }
+    .read { grid-column: 1 / -1; justify-content: space-between; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise > *, .hero-photo img { animation: none; }
+    .shot img { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <figure class="hero-photo"><img id="heroImg" alt="Dhaulagiri from Khopra Ridge, in black and white" fetchpriority="high"></figure>
+  <div class="wrap hero-text rise">
+    <div>
+      <p class="kicker" style="--n:0" id="dates"></p>
+      <h1 class="serif" style="--n:1" id="title"></h1>
+      <p class="by" style="--n:2">by Kamal Nayan · photo: Dhaulagiri from Khopra Ridge</p>
+    </div>
+    <div class="prose" style="--n:3" id="intro"></div>
+  </div>
+</header>
+
+<main id="story"></main>
+
+<script src="data.js"></script>
+<script src="khopra.js"></script>
+<script>
+const { D, days, el } = K;
+document.getElementById("heroImg").src = K.src(K.photoById.R0003138, "l");
+document.getElementById("dates").textContent = D.dates;
+document.getElementById("title").textContent = D.title;
+K.paras(D.intro, document.getElementById("intro"));
+
+const story = document.getElementById("story");
+const lightbox = K.createLightbox();
+const STEP_MS = 1500; // Time for the walk from one photo to the next.
+
+// Day 0 has no GPS track. Make a short one: the end of the flight, then the ride to the lake.
+function arrivalTrack() {
+  const a = [K.pokhara.x + 1500, K.pokhara.y + 420], b = K.xy(84.012, 28.187), c = K.xy(83.957, 28.209);
+  const xy = [], pts = [];
+  for (let i = 0; i <= 30; i++) { const t = i / 30; xy.push([K.lerp(a[0], b[0], t), K.lerp(a[1], b[1], t) - Math.sin(t * Math.PI) * 60]); pts.push([0, 0, K.lerp(3800, 800, K.easeInOut(t)), t * 9000, 0]); }
+  for (let i = 1; i <= 6; i++) { const t = i / 6; xy.push([K.lerp(b[0], c[0], t), K.lerp(b[1], c[1], t)]); pts.push([0, 0, 800, 9000 + t * 1000, 0]); }
+  return { xy, pts, total: 10000, key: "main", fake: true };
+}
+
+function buildPlayer(day, host) {
+  const main = day.tracks.main || arrivalTrack();
+  const eve = day.tracks.eve;
+  const end = eve ? 2 : 1;
+  const trackAt = (pos) => (pos > 1 && eve ? K.at(eve, pos - 1) : K.at(main, Math.min(pos, 1)));
+
+  // The stops: the start, each photo in trail order, then the end.
+  const posOf = (p) => (day.n === 0 ? { R0002557: 0.45, R0002558: 0.9 }[p.id] || 1 : Math.min(K.photoPos(p), end));
+  const list = [...day.photos].sort((a, b) => posOf(a) - posOf(b) || a.index - b.index);
+  const stops = [{ pos: 0, photo: null }, ...list.map((p) => ({ pos: posOf(p), photo: p }))];
+  if (stops[stops.length - 1].pos < end) stops.push({ pos: end, photo: null });
+  const N = stops.length - 1;
+
+  const stage = el("div", { class: "stage" }, host);
+  const mapHost = el("div", { role: "img", "aria-label": `Map of day ${day.n}: ${day.route}` }, stage);
+  const shot = el("div", { class: "shot" }, stage);
+  const shotBtn = el("button", { "aria-label": "Open the photo" }, shot);
+  const imgs = [el("img", { alt: "" }, shotBtn), el("img", { alt: "" }, shotBtn)];
+  const cap = el("p", {}, shot);
+  const controls = el("div", { class: "controls" }, host);
+  const play = el("button", { class: "play", text: "Play" }, controls);
+  const range = el("input", { type: "range", min: 0, max: N, step: "any", value: 0, "aria-label": `Position on day ${day.n}` }, controls);
+  const read = el("div", { class: "read tabular", html: "<b></b><span></span><span></span>" }, controls);
+  const [rClock, rAlt, rCount] = read.children;
+
+  const map = K.createMap(mapHost);
+  const routes = K.drawRoutes(map);
+  const flightLine = main.fake ? map.line({ class: "kroute kroute--done", d: "" }) : null;
+  const pins = {};
+  for (const p of day.photos) pins[p.id] = map.addMarker(p.x, p.y, el("div", { class: "kmap-pin", html: "<i></i>" })).el;
+  const tip = map.addMarker(0, 0, el("div", { class: "kmap-tip" }));
+  const bounds = main.fake ? K.boundsOf(main.xy) : K.dayBounds(day.n);
+  map.fit(bounds, { pad: [64, 64, 64, 64], maxK: 3, mode: "set" });
+
+  let s = 0, shown = undefined, front = 0, playing = false, raf = 0, last = 0;
+  function showPhoto(p) {
+    if (p === shown) return;
+    if (shown) pins[shown.id].removeAttribute("data-on");
+    shown = p;
+    if (!p) return; // Keep the last photo on the screen at the start and the end.
+    pins[p.id].setAttribute("data-on", "");
+    front = 1 - front;
+    imgs[front].src = K.src(p, "l");
+    imgs[front].alt = p.alt;
+    imgs[front].setAttribute("data-on", "");
+    imgs[1 - front].removeAttribute("data-on");
+    cap.textContent = p.caption || p.alt;
+    shotBtn.setAttribute("aria-label", "Open photo: " + p.alt);
+    for (const f of frames) f.node.toggleAttribute("data-on", f.photo === p);
+  }
+
+  function render() {
+    const i = Math.min(N - 1, Math.floor(s)), f = s - i;
+    const pos = K.lerp(stops[i].pos, stops[i + 1].pos, K.easeInOut(f));
+    if (flightLine) flightLine.setAttribute("d", K.pathD(main, 0, pos));
+    else {
+      routes.walked[day.n + "main"].setAttribute("d", K.pathD(main, 0, Math.min(pos, 1)));
+      if (eve) routes.walked[day.n + "eve"].setAttribute("d", pos > 1 ? K.pathD(eve, 0, pos - 1) : "");
+    }
+    const w = trackAt(pos);
+    tip.x = w.x;
+    tip.y = w.y;
+    map.refresh();
+    const near = stops[Math.round(s)].photo || (s < 1 ? stops[1].photo : stops[N - 1].photo);
+    showPhoto(near);
+    const tr = pos > 1 && eve ? eve : main;
+    rClock.textContent = main.fake ? "Arrival" : K.clockAt(tr, w.sec);
+    rAlt.textContent = K.num(K.ft(w.ele)) + " ft";
+    rCount.textContent = `${Math.max(1, list.indexOf(near) + 1)} of ${list.length}`;
+    range.value = s;
+    range.style.setProperty("--fill", (s / N) * 100 + "%");
+    range.setAttribute("aria-valuetext", `${near.alt}. ${rAlt.textContent}`);
+  }
+
+  function setPlaying(v) {
+    if (v === playing) return;
+    playing = v;
+    play.textContent = v ? "Pause" : s >= N ? "Replay" : "Play";
+    cancelAnimationFrame(raf);
+    if (!v) return;
+    if (s >= N) s = 0;
+    last = performance.now();
+    const frame = (now) => {
+      s = Math.min(N, s + (now - last) / STEP_MS);
+      last = now;
+      render();
+      if (s >= N) setPlaying(false);
+      else raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+  }
+
+  play.onclick = () => setPlaying(!playing);
+  range.oninput = () => { setPlaying(false); s = +range.value; render(); play.textContent = s >= N ? "Replay" : "Play"; };
+  shotBtn.onclick = () => shown && lightbox.open(shown.id);
+
+  const frames = [];
+  const api = {
+    pause: () => setPlaying(false),
+    play: () => setPlaying(true),
+    // Go to a photo: the frames below the player call this.
+    goTo(p) { setPlaying(false); s = stops.findIndex((st) => st.photo === p); render(); },
+    frames,
+  };
+  render();
+  return api;
+}
+
+const players = [];
+for (const day of days) {
+  const sec = el("section", { class: "day", "data-day": day.n }, story);
+  const wrap = el("div", { class: "wrap" }, sec);
+  const head = el("div", { class: "day-head" }, wrap);
+  const left = el("div", {}, head);
+  el("p", { class: "kicker", text: `Day ${day.n} · ${K.dateLabel(day)}` }, left);
+  el("h2", { class: "serif", text: day.route }, left);
+  const dl = el("dl", { class: "stats" }, head);
+  for (const [k, v] of K.dayStats(day)) el("div", { html: `<dt>${k}</dt><dd>${v}</dd>` }, dl);
+
+  const host = el("div", { class: "player" }, wrap);
+  const body = el("div", { class: "body" }, wrap);
+  const prose = el("div", { class: "prose" }, body);
+  for (const b of day.blocks) {
+    if (b.p) el("p", { text: b.p }, prose);
+    if (b.verse) el("blockquote", { class: "verse", lang: "hi", html: b.verse.join("<br>") + `<cite>– ${b.by}</cite>` }, prose);
+  }
+  const strip = el("div", { class: "frames" }, body);
+  const player = buildPlayer(day, host);
+  for (const id of day.blocks.flatMap((b) => b.photos || [])) {
+    const p = K.photoById[id];
+    const btn = el("button", { "aria-label": "Show on the map: " + p.alt }, strip);
+    btn.appendChild(K.photoImg(p, { size: "s" }));
+    btn.onclick = () => { player.goTo(p); host.scrollIntoView({ block: "center", behavior: K.REDUCED ? "auto" : "smooth" }); };
+    player.frames.push({ node: btn, photo: p });
+  }
+  players.push({ host, player, started: false });
+}
+const end = el("section", { class: "end" }, story);
+const endWrap = el("div", { class: "wrap prose" }, end);
+K.paras(D.outro, endWrap);
+el("p", { class: "credit", text: D.credit }, endWrap);
+
+// A player starts once when most of it is on the screen, and stops when it leaves.
+const io = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    const p = players.find((x) => x.host === e.target);
+    if (e.intersectionRatio > 0.7 && !p.started && !K.REDUCED) { p.started = true; p.player.play(); }
+    if (e.intersectionRatio < 0.2) p.player.pause();
+  }
+}, { threshold: [0.2, 0.7] });
+for (const p of players) io.observe(p.host);
+</script>
+</body>
+</html>

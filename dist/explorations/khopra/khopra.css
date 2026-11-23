@@ -1,0 +1,130 @@
+/* Shared tokens, map styles, and the lightbox for the Khopra Ridge explorations.
+   The palette comes from the live ABC site: warm paper, grey ink, one trail green. */
+@font-face {
+  font-family: "Spectral";
+  src: url("../../fonts/Spectral-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --paper: #fbfaf5;
+  --paper-2: #f4f3ec;
+  --card: #ffffff;
+  --ink: #2b2a26;
+  --text: #5d5c56;
+  --muted: #8d8c82;
+  --hairline: rgb(43 42 38 / 0.1);
+  --trail: #47dbb4;
+  --trail-ink: #1f8a6d;
+  --pin: #405b54;
+  --halo: #fdfcec;
+  --night: #16191b;
+  --night-2: #1f2326;
+  --night-text: #c9cdc9;
+  --night-muted: #8a908d;
+  --night-hairline: #2e3336;
+  --storm: #c2571f;
+  --serif: Spectral, Georgia, "Times New Roman", serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --shadow-card: 0 1px 2px rgb(43 42 38 / 0.06), 0 4px 8px rgb(43 42 38 / 0.04), 0 16px 32px rgb(43 42 38 / 0.06);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html {
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+}
+body { margin: 0; font-size: 17px; line-height: 28px; }
+h1, h2, h3, p, figure, ol, ul, blockquote { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; }
+
+.serif { font-family: var(--serif); font-kerning: normal; font-weight: 400; }
+.tabular { font-variant-numeric: tabular-nums; }
+.kicker { font-size: 12px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; }
+.prose p { max-width: 62ch; text-wrap: pretty; }
+.prose p + p { margin-top: 28px; }
+.verse { font-family: var(--serif); font-size: 20px; line-height: 32px; color: var(--ink); }
+.verse cite { display: block; margin-top: 8px; font-family: var(--sans); font-style: normal; font-size: 14px; line-height: 24px; color: var(--muted); }
+
+:focus-visible { outline: 2px solid var(--trail-ink); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Map ---------- */
+.kmap { position: relative; overflow: hidden; background: #e9eadc; isolation: isolate; user-select: none; }
+.kmap--dark { background: #1b2022; }
+.kmap-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.kmap-world img { position: absolute; max-width: none; }
+/* The detail image fades at its edges, so it joins the wide image with no seam. */
+.kmap-detail { -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.kmap-lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.kmap-over { position: absolute; inset: 0; pointer-events: none; }
+.kmap-over > * { position: absolute; left: 0; top: 0; will-change: transform; }
+
+.kroute { stroke-width: 2; }
+.kroute--ride { stroke: var(--map-ride, rgb(64 91 84 / 0.5)); stroke-width: 1.5; stroke-dasharray: 2 6; }
+.kroute--todo { stroke: var(--map-todo, rgb(64 91 84 / 0.4)); stroke-dasharray: 1 5; }
+.kroute--done { stroke: var(--map-done, var(--trail-ink)); stroke-width: 3; }
+.kroute--eve.kroute--done { stroke-width: 2; }
+.kmap--dark { --map-ride: rgb(201 205 201 / 0.4); --map-todo: rgb(201 205 201 / 0.4); --map-done: var(--trail); }
+
+.kmap-place, .kmap-peak { font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--pin); }
+.kmap-place i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--halo); box-shadow: 0 0 0 2px var(--pin); }
+.kmap-place span { position: absolute; left: 12px; top: -8px; font-weight: 600; text-shadow: 0 0 2px var(--halo), 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 4px var(--halo); }
+.kmap-place--left span { left: auto; right: 12px; }
+.kmap-peak i { position: absolute; left: -5px; top: -8px; border: 5px solid transparent; border-bottom: 8px solid var(--pin); border-top: 0; opacity: 0.75; }
+.kmap-peak span { position: absolute; left: 0; top: 4px; translate: -50% 0; text-align: center; font-family: var(--serif); font-size: 13px; letter-spacing: 0.02em; opacity: 0.85; text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo); }
+.kmap-peak small { display: block; font-family: var(--sans); font-size: 10px; line-height: 12px; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.kmap--dark .kmap-place, .kmap--dark .kmap-peak { color: var(--night-text); }
+.kmap--dark .kmap-place i { background: var(--night); box-shadow: 0 0 0 2px var(--night-text); }
+.kmap--dark .kmap-place span, .kmap--dark .kmap-peak span { text-shadow: 0 0 2px var(--night), 0 0 4px var(--night), 0 0 4px var(--night); }
+.kmap--dark .kmap-peak i { border-bottom-color: var(--night-text); }
+
+/* The walker: the point where the reader is on the trail. */
+.kmap-tip { width: 0; height: 0; }
+.kmap-tip::before { content: ""; position: absolute; left: -12px; top: -12px; width: 24px; height: 24px; border-radius: 50%; background: var(--trail); opacity: 0.3; }
+.kmap-tip::after { content: ""; position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--trail-ink); box-shadow: 0 0 0 2px #fff; }
+.kmap--dark .kmap-tip::after { background: var(--trail); box-shadow: 0 0 0 2px var(--night); }
+
+/* A photo pin: a small dot that a page can grow into a thumbnail. */
+.kmap-pin { width: 0; height: 0; pointer-events: auto; }
+.kmap-pin i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px var(--pin); transition: scale 150ms var(--ease-out), background-color 150ms; }
+.kmap-pin[data-on] i { background: var(--trail); scale: 1.5; box-shadow: 0 0 0 2px var(--pin); }
+
+/* ---------- Lightbox ---------- */
+.klight { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 24px 72px; border: 0; background: rgb(18 20 21 / 0.94); color: #e8e8e2; }
+.klight[open] { display: grid; place-items: center; }
+.klight::backdrop { background: none; }
+.klight figure { display: grid; gap: 16px; justify-items: center; max-height: 100%; min-height: 0; pointer-events: none; }
+.klight img { max-width: 100%; max-height: calc(100dvh - 104px); width: auto; border-radius: 2px; pointer-events: auto; }
+.klight figcaption { font-size: 14px; line-height: 24px; color: #b9bab2; font-variant-numeric: tabular-nums; text-align: center; }
+.klight button { position: absolute; display: grid; place-items: center; min-width: 48px; height: 48px; border-radius: 24px; font-size: 14px; color: #e8e8e2; transition: background-color 150ms, scale 150ms var(--ease-out); }
+.klight button:active { scale: 0.96; }
+.klight-close { top: 16px; right: 16px; padding: 0 16px; }
+.klight-nav { top: 50%; translate: 0 -50%; font-size: 20px; }
+.klight-prev { left: 16px; }
+.klight-next { right: 16px; }
+.klight :focus-visible { outline-color: var(--trail); }
+@media (hover: hover) and (pointer: fine) {
+  .klight button:hover { background: rgb(255 255 255 / 0.1); }
+}
+@media (max-width: 640px) {
+  .klight { padding: 72px 8px; }
+  .klight-nav { top: auto; bottom: 16px; translate: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .klight[open] { animation: klight-in 200ms var(--ease-out); }
+  @keyframes klight-in { from { opacity: 0; } }
+  .klight[open] img { animation: klight-img 240ms var(--ease-out); }
+  @keyframes klight-img { from { scale: 0.97; opacity: 0; } }
+}

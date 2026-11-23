@@ -1,0 +1,339 @@
+<!-- Standalone exploration — not wired into the site.
+     04 Flyover — the map has depth. The header circles Khopra Ridge. Then the
+     camera follows the walker over the terrain as the story scrolls.
+     This version needs WebGL and a network connection (MapLibre and terrain tiles). -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>04 Flyover — Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="khopra.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+  html { background: var(--night); color: var(--night-text); }
+  :focus-visible { outline-color: var(--trail); }
+  #map { position: fixed; inset: 0; background: var(--night); }
+  #map .maplibregl-ctrl-attrib { background: rgb(22 25 27 / 0.7); color: var(--night-muted); font-size: 10px; }
+  #map .maplibregl-ctrl-attrib a { color: inherit; }
+  .fallback { position: fixed; inset: 0; display: none; place-items: center; padding: 32px; text-align: center; color: var(--night-muted); }
+  .no-map .fallback { display: grid; }
+
+  /* A scrim at the left keeps the words clear of the bright snow. */
+  .scrim { position: fixed; inset: 0 auto 0 0; width: min(720px, 100%); background: linear-gradient(to right, rgb(22 25 27 / 0.85), rgb(22 25 27 / 0.6) 60%, transparent); pointer-events: none; }
+
+  .readout { position: fixed; z-index: 2; right: 24px; bottom: 40px; display: grid; gap: 4px; padding: 16px 24px; border-radius: 16px; background: rgb(22 25 27 / 0.88); border: 1px solid var(--night-hairline); font-size: 13px; line-height: 16px; color: var(--night-muted); opacity: 0; translate: 0 8px; transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+  .readout[data-on] { opacity: 1; translate: 0; }
+  .readout b { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 32px; color: #f1f1ea; }
+  .readout span { display: flex; gap: 16px; }
+  .readout i { font-style: normal; }
+
+  .hero { position: relative; z-index: 1; display: flex; align-items: flex-end; min-height: 100dvh; padding: 64px; pointer-events: none; }
+  .hero > div { max-width: 560px; }
+  .hero .kicker { color: var(--trail); }
+  .hero h1 { margin-top: 16px; font-size: 72px; line-height: 80px; letter-spacing: -0.015em; color: #f6f6ef; text-wrap: balance; }
+  .hero .by { margin-top: 16px; font-size: 15px; line-height: 24px; color: var(--night-muted); }
+  .hero .prose { margin-top: 24px; color: var(--night-text); }
+  .rise > * { animation: rise 700ms var(--ease-out) both; animation-delay: calc(300ms + var(--n, 0) * 90ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } }
+
+  .story { position: relative; z-index: 1; width: min(520px, 100%); margin-left: 64px; padding-bottom: 50dvh; pointer-events: none; }
+  .story > * { pointer-events: auto; }
+  .card { margin-top: 40dvh; padding: 32px; border-radius: 16px; background: rgb(22 25 27 / 0.92); border: 1px solid var(--night-hairline); }
+  .card + .card, .card + .photo, .photo + .card { margin-top: 40dvh; }
+  .photo + .photo { margin-top: 24dvh; }
+  .day-card { margin-top: 72dvh; }
+  .day-card .kicker { color: var(--trail); }
+  .day-card h2 { margin-top: 8px; font-size: 32px; line-height: 40px; color: #f6f6ef; text-wrap: balance; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--night-hairline); font-size: 13px; line-height: 16px; }
+  .stats div { display: grid; gap: 4px; }
+  .stats dt { color: var(--night-muted); }
+  .stats dd { margin: 0; color: #f1f1ea; font-variant-numeric: tabular-nums; }
+  .card.prose { display: grid; gap: 28px; }
+  .card.prose p + p { margin-top: 0; }
+  .verse { color: #f1f1ea; }
+  .verse cite { color: var(--night-muted); }
+  .photo { display: block; width: 100%; border-radius: 8px; overflow: hidden; background: var(--night-2); box-shadow: 0 0 0 1px var(--night-hairline), 0 16px 32px rgb(0 0 0 / 0.4); transition: scale 150ms var(--ease-out); }
+  .photo.tall { width: 72%; }
+  .photo:active { scale: 0.98; }
+  .photo img { width: 100%; }
+  .credit { margin-top: 32px; font-size: 14px; line-height: 24px; color: var(--night-muted); }
+
+  @media (max-width: 900px) {
+    #map { position: sticky; top: 0; height: 48dvh; z-index: 2; }
+    .scrim { display: none; }
+    .hero { min-height: 0; padding: 32px 16px; background: var(--night); }
+    .hero h1 { font-size: 40px; line-height: 48px; }
+    .story { margin: 0; width: auto; padding: 0 16px 96px; background: var(--night); }
+    .card, .day-card, .card + .card, .card + .photo, .photo + .card { margin-top: 48px; }
+    .photo + .photo { margin-top: 16px; }
+    .card { padding: 24px 0; border: 0; border-radius: 0; background: none; }
+    .readout { right: 8px; top: 8px; bottom: auto; padding: 8px 16px; border-radius: 8px; z-index: 3; }
+    .readout b { font-size: 16px; line-height: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise > * { animation: none; }
+    .readout { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="3D map of the walk to Khopra Ridge"></div>
+<p class="fallback">The 3D map needs WebGL and a network connection. The story and the photos work without it.</p>
+<div class="scrim"></div>
+<div class="readout tabular" id="readout" aria-hidden="true"><b></b><span><i></i><i></i><i></i></span></div>
+
+<header class="hero">
+  <div class="rise">
+    <p class="kicker" style="--n:0" id="dates"></p>
+    <h1 class="serif" style="--n:1" id="title"></h1>
+    <p class="by" style="--n:2">by Kamal Nayan · the view circles Khopra Ridge, 12,000 ft</p>
+    <div class="prose" style="--n:3" id="intro"></div>
+  </div>
+</header>
+
+<main class="story" id="story"></main>
+
+<script src="data.js"></script>
+<script src="khopra.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const { D, days, el } = K;
+const desktop = () => innerWidth > 900;
+document.getElementById("dates").textContent = D.dates;
+document.getElementById("title").textContent = D.title;
+K.paras(D.intro, document.getElementById("intro"));
+
+// ---------- Story: one card for each block, so the land shows between them ----------
+const story = document.getElementById("story");
+const lightbox = K.createLightbox();
+const sections = [];
+for (const day of days) {
+  const head = el("section", { class: "card day-card", "data-day": day.n }, story);
+  el("p", { class: "kicker", text: `Day ${day.n} · ${K.dateLabel(day)}` }, head);
+  el("h2", { class: "serif", text: day.route }, head);
+  const dl = el("dl", { class: "stats" }, head);
+  for (const [k, v] of K.dayStats(day)) el("div", { html: `<dt>${k}</dt><dd>${v}</dd>` }, dl);
+  const anchors = [];
+  let prose = null;
+  for (const b of day.blocks) {
+    if (b.p || b.verse) {
+      if (!prose) prose = el("div", { class: "card prose" }, story);
+      if (b.p) el("p", { text: b.p }, prose);
+      else el("blockquote", { class: "verse", lang: "hi", html: b.verse.join("<br>") + `<cite>– ${b.by}</cite>` }, prose);
+    }
+    if (b.photos) {
+      prose = null;
+      for (const id of b.photos) {
+        const p = K.photoById[id];
+        const btn = el("button", { class: "photo" + (p.h > p.w ? " tall" : ""), "aria-label": "Open photo: " + p.alt }, story);
+        btn.appendChild(K.photoImg(p, { size: "auto", sizes: "(max-width: 900px) 100vw, 520px" }));
+        btn.onclick = () => lightbox.open(p.id);
+        anchors.push({ node: btn, photo: p, pos: Math.min(K.photoPos(p), K.dayEnd(day)) });
+      }
+    }
+  }
+  let max = 0;
+  for (const a of anchors) a.pos = max = Math.max(max, a.pos);
+  sections.push({ day, head, anchors });
+}
+const endCard = el("section", { class: "card prose", id: "end" }, story);
+K.paras(D.outro, endCard);
+el("p", { class: "credit", text: D.credit }, endCard);
+
+// ---------- Geometry ----------
+const lonLat = (mx, my) => [mx * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - 2 * my))) * 180) / Math.PI];
+// West, south, east, north of a relief region, a little inside its edge.
+const boundsOf = (r) => { const a = lonLat(r.mx0, r.my1), b = lonLat(r.mx1, r.my0); return [a[0] + 1e-4, a[1] + 1e-4, b[0] - 1e-4, b[1] - 1e-4]; };
+// World pixels back to lon/lat (the inverse of K.xy).
+const toLonLat = (x, y) => lonLat(K.T.mx0 + (x / K.T.w) * (K.T.mx1 - K.T.mx0), K.T.my0 + (y / K.T.h) * (K.T.my1 - K.T.my0));
+
+// One line for the six walks. `cum` is the length up to each vertex, so the
+// green part of the line ends exactly at the walker.
+const walks = days.filter((d) => d.tracks.main);
+const chain = [], cum = [];
+let length = 0;
+for (const d of walks) {
+  const tr = d.tracks.main;
+  tr.first = chain.length;
+  tr.xy.forEach((p, i) => {
+    if (chain.length) { const q = chain[chain.length - 1]; length += Math.hypot(p[0] - q[0], p[1] - q[1]); }
+    chain.push(p);
+    cum.push(length);
+  });
+}
+function chainProgress(day, t) {
+  const tr = day.tracks.main, a = K.at(tr, t);
+  const f = (a.d - tr.pts[a.i - 1][3]) / Math.max(1, tr.pts[a.i][3] - tr.pts[a.i - 1][3]);
+  return K.lerp(cum[tr.first + a.i - 1], cum[tr.first + a.i], K.clamp(f)) / length;
+}
+
+// The direction of travel at a point, from a look ahead along the track.
+function heading(tr, t) {
+  const a = K.at(tr, Math.max(0, t - 0.04)), b = K.at(tr, Math.min(1, t + 0.12));
+  return (Math.atan2(b.x - a.x, -(b.y - a.y)) * 180) / Math.PI;
+}
+
+// ---------- Map ----------
+// MapLibre needs a full URL for tiles. Keep the {z}/{x}/{y} marks as they are.
+const TILES = new URL("img/tiles/", location.href).href + "{z}/{x}/{y}.jpg";
+const KHOPRA = D.places.find((p) => p.name === "Khopra Ridge");
+let map = null;
+try {
+  map = new maplibregl.Map({
+    container: "map",
+    interactive: false,
+    attributionControl: { compact: true },
+    center: [KHOPRA.lon, KHOPRA.lat], zoom: 12.6, pitch: 62, bearing: -20, maxPitch: 75,
+    style: {
+      version: 8,
+      sources: {
+        dem: { type: "raster-dem", tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], encoding: "terrarium", tileSize: 256, maxzoom: 13, attribution: "Terrain: Mapzen terrain tiles on AWS (SRTM and other open data)" },
+        wide: { type: "raster", tiles: [TILES], tileSize: 256, minzoom: 9, maxzoom: 12, bounds: boundsOf(D.regions.wide) },
+        trek: { type: "raster", tiles: [TILES], tileSize: 256, minzoom: 13, maxzoom: 14, bounds: boundsOf(D.regions.trek) },
+        route: { type: "geojson", lineMetrics: true, data: { type: "Feature", geometry: { type: "LineString", coordinates: chain.map((p) => toLonLat(p[0], p[1])) } } },
+        strolls: { type: "geojson", data: { type: "FeatureCollection", features: days.filter((d) => d.tracks.eve).map((d) => ({ type: "Feature", properties: { day: d.n }, geometry: { type: "LineString", coordinates: d.tracks.eve.pts.map((p) => [p[0], p[1]]) } })) } },
+        photos: { type: "geojson", data: { type: "FeatureCollection", features: K.photos.map((p) => ({ type: "Feature", properties: { id: p.id, day: p.day }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) } },
+        places: { type: "geojson", data: { type: "FeatureCollection", features: D.places.map((p) => ({ type: "Feature", properties: { name: p.name }, geometry: { type: "Point", coordinates: [p.lon, p.lat] } })) } },
+        walker: { type: "geojson", data: { type: "Point", coordinates: [KHOPRA.lon, KHOPRA.lat] } },
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#16191b" } },
+        { id: "wide", type: "raster", source: "wide", paint: { "raster-fade-duration": 0, "raster-brightness-min": 0.05, "raster-contrast": 0.3 } },
+        { id: "trek", type: "raster", source: "trek", paint: { "raster-fade-duration": 0, "raster-brightness-min": 0.05, "raster-contrast": 0.3 } },
+        { id: "route-todo", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#c9cdc9", "line-opacity": 0.45, "line-width": 1.5, "line-dasharray": [1, 3] } },
+        { id: "strolls", type: "line", source: "strolls", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#47dbb4", "line-opacity": 0.8, "line-width": 2 }, filter: ["<", ["get", "day"], 0] },
+        { id: "route-done", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-width": 4, "line-gradient": ["step", ["line-progress"], "#47dbb4", 0, "rgba(0,0,0,0)"] } },
+        { id: "photos", type: "circle", source: "photos", paint: { "circle-radius": 4, "circle-color": "#16191b", "circle-stroke-color": "#f1f1ea", "circle-stroke-width": 1.5 }, filter: ["<", ["get", "day"], 0] },
+        { id: "photo-on", type: "circle", source: "photos", paint: { "circle-radius": 7, "circle-color": "#47dbb4", "circle-stroke-color": "#16191b", "circle-stroke-width": 2 }, filter: ["==", ["get", "id"], ""] },
+        { id: "places", type: "circle", source: "places", paint: { "circle-radius": 3, "circle-color": "#f1f1ea" } },
+        { id: "walker-halo", type: "circle", source: "walker", paint: { "circle-radius": 14, "circle-color": "#47dbb4", "circle-opacity": 0.3 } },
+        { id: "walker", type: "circle", source: "walker", paint: { "circle-radius": 6, "circle-color": "#47dbb4", "circle-stroke-color": "#16191b", "circle-stroke-width": 2 } },
+      ],
+      terrain: { source: "dem", exaggeration: 1.25 },
+      sky: { "sky-color": "#0f1214", "horizon-color": "#2a3034", "fog-color": "#16191b", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.2 },
+    },
+  });
+  map.on("error", () => {});
+} catch (err) {
+  document.documentElement.classList.add("no-map");
+}
+
+// Place names stay flat on the screen, above their points.
+const labels = [];
+if (map) {
+  for (const p of [...D.places, ...D.peaks]) {
+    const node = el("div", { class: "kmap-place", html: `<span>${p.name}</span>` });
+    node.style.cssText = "color:#e3e6e1";
+    node.firstChild.style.cssText = "position:static;display:block;translate:-50% -28px;text-shadow:0 0 2px #16191b,0 0 4px #16191b,0 0 8px #16191b";
+    new maplibregl.Marker({ element: node, anchor: "center" }).setLngLat([p.lon, p.lat]).addTo(map);
+    // From far away, show only the peaks and Pokhara.
+    if (p.note !== undefined && p.name !== "Pokhara") labels.push(node);
+  }
+}
+let labelsOn = true;
+function showLabels(on) {
+  if (on === labelsOn) return;
+  labelsOn = on;
+  for (const node of labels) node.style.visibility = on ? "" : "hidden";
+}
+
+// ---------- Camera ----------
+// The scroll sets a target. On each frame the camera closes a part of the gap.
+const cam = { lng: KHOPRA.lon, lat: KHOPRA.lat, zoom: 12.6, pitch: 62, bearing: -20 };
+let target = { ...cam };
+let orbit = true;
+const turn = (from, to) => from + ((((to - from) % 360) + 540) % 360) - 180;
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(64, now - lastT);
+  lastT = now;
+  if (map) {
+    if (orbit && !K.REDUCED) target.bearing += dt * 0.004; // One turn in 90 seconds.
+    const k = K.REDUCED ? 1 : 1 - Math.pow(0.9, dt / 16.7);
+    const b = turn(cam.bearing, target.bearing);
+    const moved = Math.abs(target.lng - cam.lng) + Math.abs(target.lat - cam.lat) > 1e-7 || Math.abs(target.zoom - cam.zoom) > 1e-3 || Math.abs(b - cam.bearing) > 1e-2 || Math.abs(target.pitch - cam.pitch) > 1e-2;
+    if (moved) {
+      cam.lng = K.lerp(cam.lng, target.lng, k);
+      cam.lat = K.lerp(cam.lat, target.lat, k);
+      cam.zoom = K.lerp(cam.zoom, target.zoom, k);
+      cam.pitch = K.lerp(cam.pitch, target.pitch, k);
+      cam.bearing = K.lerp(cam.bearing, b, orbit ? 1 : k * 0.6);
+      target.bearing = b;
+      map.jumpTo({ center: [cam.lng, cam.lat], zoom: cam.zoom, pitch: cam.pitch, bearing: cam.bearing });
+      showLabels(cam.zoom > 11.4);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- Scroll ----------
+const readout = document.getElementById("readout");
+const [rName, rAlt, rKm, rClock] = [readout.querySelector("b"), ...readout.querySelectorAll("i")];
+let lastDay = null, lastPhoto = null, ready = false;
+if (map) map.on("load", () => { ready = true; update(); });
+
+function update() {
+  const mid = innerHeight * (desktop() ? 0.6 : 0.8);
+  let s = null;
+  for (const sec of sections) if (sec.head.getBoundingClientRect().top < mid) s = sec;
+  readout.toggleAttribute("data-on", !!s);
+  orbit = !s;
+  if (!s) {
+    target = { ...target, lng: KHOPRA.lon, lat: KHOPRA.lat, zoom: desktop() ? 12.6 : 11.8, pitch: 62 };
+    if (ready) paint(-1, 0, null);
+    return;
+  }
+  const day = s.day, next = sections[day.n + 1];
+  const top = s.head.getBoundingClientRect().top;
+  const bottom = (next ? next.head : document.getElementById("end")).getBoundingClientRect().top;
+  const stops = [{ y: top, pos: 0, photo: null }];
+  for (const a of s.anchors) { const b = a.node.getBoundingClientRect(); stops.push({ y: b.top + b.height / 2, pos: a.pos, photo: a.photo }); }
+  stops.push({ y: bottom, pos: K.dayEnd(day), photo: null });
+  let i = 0;
+  while (i < stops.length - 2 && stops[i + 1].y < mid) i++;
+  const a = stops[i], b = stops[i + 1];
+  const pos = K.lerp(a.pos, b.pos, K.clamp((mid - a.y) / Math.max(1, b.y - a.y)));
+  const near = Math.abs(mid - a.y) < Math.abs(b.y - mid) ? a : b;
+
+  rName.textContent = `Day ${day.n} · ${day.from} → ${day.to}`;
+  if (!day.tracks.main) {
+    // Day 0: look from above Pokhara to the range.
+    target = { lng: 83.93, lat: 28.26, zoom: 10.4, pitch: 58, bearing: -38 };
+    rAlt.textContent = "2,700 ft"; rKm.textContent = ""; rClock.textContent = "";
+    if (ready) paint(0, 0, near.photo, [K.pokhara.lon, K.pokhara.lat]);
+    return;
+  }
+  const tr = pos > 1 && day.tracks.eve ? day.tracks.eve : day.tracks.main;
+  const t = tr.key === "eve" ? pos - 1 : Math.min(pos, 1);
+  const w = K.at(tr, t);
+  const [lng, lat] = toLonLat(w.x, w.y);
+  target = { lng, lat, zoom: desktop() ? 13.7 : 13.2, pitch: 60, bearing: heading(tr, t) };
+  rAlt.textContent = K.num(K.ft(w.ele)) + " ft";
+  rKm.textContent = (w.d / 1000).toFixed(1) + " km";
+  rClock.textContent = K.clockAt(tr, w.sec);
+  if (ready) paint(day.n, chainProgress(day, Math.min(pos, 1)), near.photo, [lng, lat]);
+}
+
+// Update the map layers: the walked line, the photo dots, and the walker.
+function paint(n, progress, photo, at) {
+  const p = n < 0 ? 1 : K.clamp(progress, 0.0001, 0.9999);
+  map.setPaintProperty("route-done", "line-gradient", ["step", ["line-progress"], "#47dbb4", p, "rgba(0,0,0,0)"]);
+  if (at) map.getSource("walker").setData({ type: "Point", coordinates: at });
+  map.setLayoutProperty("walker", "visibility", n < 0 ? "none" : "visible");
+  map.setLayoutProperty("walker-halo", "visibility", n < 0 ? "none" : "visible");
+  if (n !== lastDay) {
+    lastDay = n;
+    map.setFilter("photos", ["<=", ["get", "day"], n]);
+    map.setFilter("strolls", ["<=", ["get", "day"], n < 0 ? 99 : n]);
+  }
+  if (photo !== lastPhoto) {
+    lastPhoto = photo;
+    map.setFilter("photo-on", ["==", ["get", "id"], photo ? photo.id : ""]);
+  }
+}
+K.onScroll(update);
+</script>
+</body>
+</html>

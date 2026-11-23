@@ -1,0 +1,378 @@
+<!-- Standalone exploration — not wired into the site.
+     02 Altitude — the climb is the spine. The header draws the altitude line of
+     the whole walk. Each day shows its own line, with every photo tied to the
+     point where it belongs. A small map plate gives the place. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>02 Altitude — Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="khopra.css">
+<style>
+  .wrap { max-width: 1184px; margin: 0 auto; padding: 0 32px; }
+  svg text { font-family: var(--sans); font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+  svg .name { fill: var(--ink); font-size: 13px; }
+  svg .grid { stroke: var(--hairline); stroke-width: 1; }
+  svg .line { fill: none; stroke: var(--trail-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  svg .area { fill: var(--trail); opacity: 0.14; stroke: none; }
+  svg .storm { fill: var(--storm); }
+  svg .storm-band { fill: rgb(194 87 31 / 0.07); }
+  svg .dot { fill: var(--paper); stroke: var(--pin); stroke-width: 2; }
+  svg .here { fill: var(--trail-ink); stroke: #fff; stroke-width: 2; }
+
+  /* ---------- Header ---------- */
+  .hero { padding-top: 96px; }
+  .hero .kicker { color: var(--trail-ink); }
+  .hero h1 { margin-top: 16px; max-width: 12ch; font-size: 80px; line-height: 88px; letter-spacing: -0.015em; color: var(--ink); }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: end; }
+  .hero .by { margin-top: 24px; font-size: 15px; line-height: 24px; color: var(--muted); }
+  #heroProfile { margin-top: 64px; height: 384px; }
+  #heroProfile svg { display: block; overflow: visible; }
+  .rise > * { animation: rise 600ms var(--ease-out) both; animation-delay: calc(100ms + var(--n, 0) * 80ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } }
+  .draw .line { stroke-dasharray: var(--len); stroke-dashoffset: var(--len); animation: draw 2600ms var(--ease-in-out) 500ms forwards; }
+  .draw .area, .draw .late { opacity: 0; animation: fade 600ms ease 2600ms forwards; }
+  .draw .area { animation-name: fade-area; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fade { to { opacity: 1; } }
+  @keyframes fade-area { to { opacity: 0.14; } }
+
+  /* ---------- Altimeter bar ---------- */
+  .bar { position: fixed; z-index: 5; inset: 0 0 auto 0; height: 72px; background: var(--paper); border-bottom: 1px solid var(--hairline); translate: 0 -100%; transition: translate 250ms var(--ease-out); }
+  .bar[data-on] { translate: 0; }
+  .bar .wrap { display: grid; grid-template-columns: 384px 1fr; gap: 32px; align-items: center; height: 100%; }
+  .bar-read { display: grid; font-size: 13px; line-height: 16px; color: var(--muted); }
+  .bar-read b { font-family: var(--serif); font-weight: 400; font-size: 20px; line-height: 24px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #barProfile { height: 48px; }
+
+  /* ---------- Day ---------- */
+  .day { padding: 128px 0 0; scroll-margin-top: 72px; }
+  .day-head { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; }
+  .day-head .kicker { color: var(--trail-ink); }
+  .day-head h2 { margin-top: 8px; font-size: 48px; line-height: 56px; letter-spacing: -0.01em; color: var(--ink); text-wrap: balance; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 32px; font-size: 13px; line-height: 16px; }
+  .stats div { display: grid; gap: 4px; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* The chart: a strip of photos, each with a line to its point on the climb. */
+  .chart-scroll { margin-top: 48px; overflow-x: auto; }
+  .chart { position: relative; min-width: 720px; }
+  .chart svg { display: block; overflow: visible; }
+  .chart .lead { stroke: var(--pin); stroke-width: 1; opacity: 0.35; transition: opacity 150ms; }
+  .chart .lead[data-on] { opacity: 1; stroke: var(--trail-ink); stroke-width: 1.5; }
+  .strip { position: absolute; left: 0; top: 0; }
+  .strip button { position: absolute; top: 0; border-radius: 4px; overflow: hidden; background: var(--paper-2); transition: scale 150ms var(--ease-out); }
+  .strip button:active { scale: 0.96; }
+  .strip img { width: 100%; height: 100%; object-fit: cover; outline: 1px solid rgb(0 0 0 / 0.08); outline-offset: -1px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 448px; gap: 64px; margin-top: 64px; align-items: start; }
+  .cols .prose { display: grid; gap: 28px; }
+  .cols .prose p + p { margin-top: 0; }
+  .plate { position: sticky; top: 104px; }
+  .plate .kmap { height: 448px; border-radius: 8px; box-shadow: 0 0 0 1px var(--hairline); }
+  .plate figcaption { margin-top: 8px; font-size: 13px; line-height: 16px; color: var(--muted); }
+
+  /* A justified gallery: each photo grows by its aspect ratio. */
+  .gallery { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 64px; }
+  .gallery::after { content: ""; flex-grow: 1000; }
+  .gallery button { flex: var(--ar) 1 calc(var(--ar) * 256px); border-radius: 4px; overflow: hidden; background: var(--paper-2); transition: scale 150ms var(--ease-out); }
+  .gallery button:active { scale: 0.98; }
+  .gallery img { width: 100%; height: 100%; object-fit: cover; outline: 1px solid rgb(0 0 0 / 0.06); outline-offset: -1px; transition: opacity 200ms; }
+  .gallery button[data-on] { outline: 2px solid var(--trail-ink); outline-offset: 2px; }
+
+  .end { margin-top: 128px; padding: 96px 0 128px; border-top: 1px solid var(--hairline); }
+  .end .credit { margin-top: 32px; font-size: 14px; line-height: 24px; color: var(--muted); max-width: 62ch; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .strip button:hover { scale: 1.04; }
+  }
+  @media (max-width: 900px) {
+    .wrap { padding: 0 16px; }
+    .hero { padding-top: 64px; }
+    .hero h1 { font-size: 48px; line-height: 56px; }
+    .hero-grid, .day-head, .cols { grid-template-columns: 1fr; gap: 32px; }
+    #heroProfile { height: 256px; margin-top: 48px; }
+    .bar .wrap { grid-template-columns: 1fr; gap: 0; }
+    #barProfile { display: none; }
+    .day { padding-top: 96px; }
+    .day-head h2 { font-size: 32px; line-height: 40px; }
+    .plate { position: static; }
+    .plate .kmap { height: 320px; }
+    .gallery button { flex-basis: calc(var(--ar) * 144px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise > *, .draw .line, .draw .area, .draw .late { animation: none; }
+    .draw .line { stroke-dashoffset: 0; }
+    .draw .area { opacity: 0.14; }
+    .draw .late { opacity: 1; }
+    .bar { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bar" id="bar" aria-hidden="true">
+  <div class="wrap">
+    <div class="bar-read tabular"><b id="barName"></b><span id="barAlt"></span></div>
+    <div id="barProfile"></div>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap hero-grid rise">
+    <div>
+      <p class="kicker" style="--n:0" id="dates"></p>
+      <h1 class="serif" style="--n:1" id="title"></h1>
+      <p class="by" style="--n:2">by Kamal Nayan · up to 12,000 ft and down, ahead of a cyclone</p>
+    </div>
+    <div class="prose" style="--n:3" id="intro"></div>
+  </div>
+  <div id="heroProfile" role="img" aria-label="Altitude line of the walk: up from Ghandruk to Khopra Ridge in four days, then down to Ghara in two"></div>
+</header>
+
+<main id="story"></main>
+
+<script src="data.js"></script>
+<script src="khopra.js"></script>
+<script>
+const { D, days, el, svgEl } = K;
+document.getElementById("dates").textContent = D.dates;
+document.getElementById("title").textContent = D.title;
+K.paras(D.intro, document.getElementById("intro"));
+
+// One altitude scale for every chart, so the days compare.
+const RANGE = [1500, 3900];
+const walks = days.filter((d) => d.tracks.main);
+const TOTAL = walks.reduce((sum, d) => sum + d.tracks.main.total, 0);
+let acc = 0;
+for (const d of walks) { d.x0 = acc / TOTAL; acc += d.tracks.main.total; d.x1 = acc / TOTAL; }
+
+// The altitude line of the whole walk. `big` adds the names, the axis, and the storm.
+function trekProfile(host, big) {
+  host.textContent = "";
+  const w = host.clientWidth, h = host.clientHeight;
+  const top = big ? 72 : 4, bottom = big ? 48 : 4, ph = h - top - bottom;
+  const svg = svgEl("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, "aria-hidden": "true" }, host);
+  const g = svgEl("g", { transform: `translate(0 ${top})` }, svg);
+  let lineD = "", y = null;
+  for (const d of walks) {
+    const p = K.profile(d.tracks.main, w, ph, RANGE, d.x0, d.x1);
+    lineD += (lineD ? "L" + p.line.slice(1) : p.line);
+    y = p.y;
+  }
+  if (big) {
+    const storm = walks.find((d) => d.n === 5);
+    svgEl("rect", { class: "storm-band late", x: storm.x0 * w, y: -top + 24, width: w - storm.x0 * w, height: ph + top - 24 }, g);
+    for (const ftMark of [6000, 8000, 10000, 12000]) {
+      const gy = y(ftMark / 3.28084);
+      svgEl("line", { class: "grid", x1: 0, x2: w, y1: gy, y2: gy }, g);
+    }
+  }
+  svgEl("path", { class: "area", d: lineD + `L${w} ${ph}L0 ${ph}Z` }, g);
+  const line = svgEl("path", { class: "line", d: lineD }, g);
+  svg.style.setProperty("--len", Math.ceil(line.getTotalLength()));
+  if (big) {
+    const stops = [{ name: walks[0].from, x: 0, ele: walks[0].tracks.main.pts[0][2], anchor: "start" }];
+    for (const d of walks) stops.push({ name: d.n === 6 ? "Ghara" : d.to, x: d.x1, ele: d.tracks.main.pts.at(-1)[2], anchor: d.n === 6 ? "end" : "middle" });
+    for (const s of stops) {
+      const sx = K.clamp(s.x * w, 16, w - 16), sy = y(s.ele);
+      svgEl("line", { class: "grid late", x1: sx, x2: sx, y1: sy - 8, y2: sy - 28 }, g);
+      svgEl("circle", { class: "dot late", cx: sx, cy: sy, r: 4 }, g);
+      if (w > 700 || s.name === "Khopra Ridge" || s.x === 0 || s.x === 1) {
+        svgEl("text", { class: "name late", x: sx, y: sy - 52, "text-anchor": s.anchor }, g).textContent = s.name;
+        svgEl("text", { class: "late", x: sx, y: sy - 36, "text-anchor": s.anchor }, g).textContent = K.num(K.ft(s.ele)) + " ft";
+      }
+    }
+    for (const d of walks) {
+      const cx = ((d.x0 + d.x1) / 2) * w;
+      svgEl("text", { class: d.n >= 5 ? "storm late" : "late", x: cx, y: ph + 32, "text-anchor": "middle" }, g).textContent = (w > 700 ? "Day " : "") + d.n;
+      if (d.n > 1) svgEl("line", { class: "grid", x1: d.x0 * w, x2: d.x0 * w, y1: ph, y2: ph + 16 }, g);
+    }
+    svgEl("text", { class: "storm late", x: storm0(w) + 16, y: ph - 16 }, g).textContent = w > 700 ? "29 Oct · cyclone alert, we turn back" : "Cyclone alert";
+  }
+  const here = svgEl("circle", { class: "here", r: big ? 0 : 5, cx: -20, cy: 0 }, g);
+  const span = big ? null : svgEl("rect", { class: "area", x: 0, y: 0, width: 0, height: ph }, g);
+  return {
+    // Put the marker at a day and an altitude; x is a fraction of that day's walk.
+    set(day, t, ele) {
+      here.setAttribute("cx", K.lerp(day.x0, day.x1, t) * w);
+      here.setAttribute("cy", y(ele));
+      if (span) { span.setAttribute("x", day.x0 * w); span.setAttribute("width", (day.x1 - day.x0) * w); }
+    },
+    hide() { here.setAttribute("cx", -20); if (span) span.setAttribute("width", 0); },
+  };
+}
+const storm0 = (w) => walks.find((d) => d.n === 5).x0 * w;
+
+const heroHost = document.getElementById("heroProfile");
+heroHost.classList.add("draw");
+trekProfile(heroHost, true);
+const barHost = document.getElementById("barProfile");
+let barProfile = trekProfile(barHost, false);
+
+// ---------- Days ----------
+const story = document.getElementById("story");
+const lightbox = K.createLightbox();
+const sections = [];
+
+// The day chart: the walk, then the evening stroll, on one altitude scale.
+function dayChart(day, host) {
+  host.textContent = "";
+  const tracks = [day.tracks.main, day.tracks.eve].filter(Boolean);
+  const w = Math.max(720, host.clientWidth);
+  const list = day.photos.filter((p) => p.track).sort((a, b) => K.photoPos(a) - K.photoPos(b));
+  const size = Math.floor(Math.min(96, (w - (list.length - 1) * 8) / list.length));
+  const top = size + 56, ph = 224, h = top + ph + 40;
+  const svg = svgEl("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, "aria-hidden": "true" }, host);
+  const g = svgEl("g", { transform: `translate(0 ${top})` }, svg);
+  // The stroll gets a share of the width by its length, after a gap.
+  const km = tracks.reduce((s, t) => s + t.total, 0);
+  const gap = tracks.length > 1 ? 48 / w : 0;
+  let x = 0;
+  const spans = {};
+  for (const t of tracks) { const share = (t.total / km) * (1 - gap); spans[t.key] = [x, x + share]; x += share + gap; }
+  let yOf = null;
+  for (const ftMark of [6000, 8000, 10000, 12000]) {
+    const gy = K.profile(tracks[0], w, ph, RANGE).y(ftMark / 3.28084);
+    svgEl("line", { class: "grid", x1: 0, x2: w, y1: gy, y2: gy }, g);
+    svgEl("text", { x: 0, y: gy - 6 }, g).textContent = K.num(ftMark) + " ft";
+  }
+  for (const t of tracks) {
+    const [a, b] = spans[t.key];
+    const p = K.profile(t, w, ph, RANGE, a, b);
+    yOf = p.y;
+    svgEl("path", { class: "area", d: p.area }, g);
+    svgEl("path", { class: "line", d: p.line }, g);
+    const first = t.pts[0], last = t.pts.at(-1);
+    const label = (px, pt, text, anchor) => {
+      svgEl("circle", { class: "dot", cx: px, cy: yOf(pt[2]), r: 4 }, g);
+      svgEl("text", { class: "name", x: px, y: ph + 24, "text-anchor": anchor }, g).textContent = text;
+    };
+    if (t.key === "main") {
+      label(a * w, first, `${day.from} · ${t.start}`, "start");
+      label(b * w, last, `${day.n === 6 ? "Ghara" : day.to} · ${t.end}`, "end");
+      svgEl("text", { x: ((a + b) / 2) * w, y: ph + 24, "text-anchor": "middle" }, g).textContent = t.km + " km";
+    } else {
+      svgEl("text", { x: ((a + b) / 2) * w, y: ph + 24, "text-anchor": "middle" }, g).textContent = `Evening stroll · ${t.km} km`;
+    }
+  }
+  const strip = el("div", { class: "strip" }, host);
+  const step = list.length > 1 ? (w - size) / (list.length - 1) : 0;
+  const leads = {};
+  list.forEach((p, i) => {
+    const t = day.tracks[p.track], [a, b] = spans[p.track];
+    const px = K.lerp(a, b, p.t) * w, py = yOf(K.at(t, p.t).ele);
+    const bx = list.length > 1 ? i * step : (w - size) / 2;
+    leads[p.id] = svgEl("path", { class: "lead", fill: "none", d: `M${bx + size / 2} ${-48}C${bx + size / 2} ${-8} ${px} ${py - 48} ${px} ${py}` }, g);
+    svgEl("circle", { class: "dot", cx: px, cy: py, r: 3 }, g);
+    const btn = el("button", { "aria-label": "Open photo: " + p.alt, style: `left:${bx}px;width:${size}px;height:${size}px` }, strip);
+    const img = K.photoImg(p, { size: "s" });
+    btn.appendChild(img);
+    btn.onclick = () => lightbox.open(p.id);
+    const on = (v) => (v ? leads[p.id].setAttribute("data-on", "") : leads[p.id].removeAttribute("data-on"));
+    btn.onpointerenter = btn.onfocus = () => on(true);
+    btn.onpointerleave = btn.onblur = () => on(false);
+  });
+}
+
+for (const day of days) {
+  const sec = el("section", { class: "day", "data-day": day.n }, story);
+  const wrap = el("div", { class: "wrap" }, sec);
+  const head = el("div", { class: "day-head" }, wrap);
+  const left = el("div", {}, head);
+  el("p", { class: "kicker", text: `Day ${day.n} · ${K.dateLabel(day)}` }, left);
+  el("h2", { class: "serif", text: day.route }, left);
+  const dl = el("dl", { class: "stats" }, head);
+  for (const [k, v] of K.dayStats(day)) el("div", { html: `<dt>${k}</dt><dd>${v}</dd>` }, dl);
+
+  let chart = null;
+  if (day.tracks.main) {
+    chart = el("div", { class: "chart" }, el("div", { class: "chart-scroll" }, wrap));
+    dayChart(day, chart);
+  }
+
+  const cols = el("div", { class: "cols" }, wrap);
+  const prose = el("div", { class: "prose" }, cols);
+  for (const b of day.blocks) {
+    if (b.p) el("p", { text: b.p }, prose);
+    if (b.verse) el("blockquote", { class: "verse", lang: "hi", html: b.verse.join("<br>") + `<cite>– ${b.by}</cite>` }, prose);
+  }
+  const plate = el("figure", { class: "plate" }, cols);
+  const mapHost = el("div", { role: "img", "aria-label": `Map of day ${day.n}: ${day.route}` }, plate);
+  el("figcaption", { text: day.tracks.main ? `${day.from} to ${day.n === 6 ? "Ghara" : day.to}. Each dot is a photo.` : "Pokhara. The trail starts to the north-west." }, plate);
+  const map = K.createMap(mapHost, { peaks: false });
+  const routes = K.drawRoutes(map);
+  for (const key in day.tracks) routes.walked[day.n + key].setAttribute("d", K.pathD(day.tracks[key]));
+  const pins = {};
+  for (const p of day.photos) pins[p.id] = map.addMarker(p.x, p.y, el("div", { class: "kmap-pin", html: "<i></i>" })).el;
+  map.fit(K.dayBounds(day.n), { pad: [48, 48, 48, 48], maxK: 3, mode: "set" });
+
+  const gallery = el("div", { class: "gallery" }, wrap);
+  const shots = [];
+  for (const id of day.blocks.flatMap((b) => b.photos || [])) {
+    const p = K.photoById[id];
+    const btn = el("button", { "aria-label": "Open photo: " + p.alt, style: `--ar:${(p.w / p.h).toFixed(3)}` }, gallery);
+    btn.appendChild(K.photoImg(p, { size: "auto", sizes: "(max-width: 900px) 50vw, 400px" }));
+    btn.onclick = () => lightbox.open(p.id);
+    shots.push({ node: btn, photo: p });
+  }
+  sections.push({ day, node: sec, chart, shots, pins });
+}
+const end = el("section", { class: "end" }, story);
+const endWrap = el("div", { class: "wrap prose" }, end);
+K.paras(D.outro, endWrap);
+el("p", { class: "credit", text: D.credit }, endWrap);
+
+// ---------- Scroll: the photo at the middle of the screen sets the altimeter ----------
+const bar = document.getElementById("bar");
+const barName = document.getElementById("barName"), barAlt = document.getElementById("barAlt");
+let active = null;
+function update() {
+  const mid = innerHeight * 0.5;
+  let s = null;
+  for (const sec of sections) if (sec.node.getBoundingClientRect().top < mid) s = sec;
+  bar.toggleAttribute("data-on", !!s);
+  if (!s) return;
+  let best = null, bestD = Infinity;
+  for (const shot of s.shots) {
+    const r = shot.node.getBoundingClientRect();
+    const d = Math.abs(r.top + r.height / 2 - mid);
+    if (r.bottom > 72 && r.top < innerHeight && d < bestD) { bestD = d; best = shot; }
+  }
+  if (best === active && active) return;
+  if (active) { active.node.removeAttribute("data-on"); active.pins[active.photo.id].removeAttribute("data-on"); }
+  active = best ? { ...best, pins: s.pins } : null;
+  const day = s.day;
+  if (!best) {
+    barName.textContent = `Day ${day.n} · ${day.from} → ${day.to}`;
+    barAlt.textContent = `Night at ${K.num(day.altFt)} ft`;
+    if (day.tracks.main) barProfile.set(day, 0, day.tracks.main.pts[0][2]);
+    else barProfile.hide();
+    return;
+  }
+  const p = best.photo;
+  best.node.setAttribute("data-on", "");
+  s.pins[p.id].setAttribute("data-on", "");
+  barName.textContent = `Day ${day.n} · ${p.caption || p.alt}`;
+  barAlt.textContent = `${K.num(K.ft(p.ele))} ft` + (p.track ? ` · ${p.track === "eve" ? "evening stroll" : (p.t * day.tracks.main.km).toFixed(1) + " km"}` : "");
+  if (day.tracks.main) barProfile.set(day, p.track === "main" ? p.t : p.track === "eve" ? 1 : 0, p.track ? p.ele : day.tracks.main.pts[0][2]);
+  else barProfile.hide();
+}
+K.onScroll(update);
+
+// The charts are drawn in pixels, so draw them again when the width changes.
+let lastW = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === lastW) return;
+  lastW = innerWidth;
+  heroHost.classList.remove("draw");
+  trekProfile(heroHost, true);
+  barProfile = trekProfile(barHost, false);
+  for (const s of sections) if (s.chart) dayChart(s.day, s.chart);
+  active = null;
+  update();
+});
+</script>
+</body>
+</html>

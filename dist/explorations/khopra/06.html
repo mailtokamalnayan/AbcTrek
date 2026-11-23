@@ -1,0 +1,227 @@
+<!-- Standalone exploration — not wired into the site.
+     06 Cut — an extension of 04. The map and the photos both take the full
+     screen. The camera flies over satellite terrain to the next place, then the
+     photo of that place fades in over the map, then the map comes back.
+     Needs a network connection (Mapbox). -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>06 Cut — Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="khopra.css">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css">
+<link rel="stylesheet" href="flyover.css">
+<style>
+  html { background: #0d0f10; color: #e3e6e1; }
+  :focus-visible { outline-color: var(--trail); }
+  #map { position: fixed; inset: 0; }
+
+  /* The screen: one full-screen layer that shows the photo of the current place. */
+  .screen { position: fixed; z-index: 2; inset: 0; display: flex; background: #0d0f10; opacity: 0; visibility: hidden; }
+  .screen img { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: cover; }
+  .screen img.fit { object-fit: contain; }
+  .screen figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 96px 32px 32px; background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.6)); font-size: 14px; line-height: 24px; color: #f1f1ea; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .screen figcaption b { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 32px; display: block; }
+  .screen button { position: absolute; inset: 0; width: 100%; cursor: zoom-in; }
+
+  .fly-read { right: 24px; top: 24px; }
+
+  .hero { position: relative; z-index: 1; display: flex; align-items: flex-end; min-height: 100dvh; padding: 64px; background: linear-gradient(to top, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.35) 45%, transparent 70%); pointer-events: none; }
+  .hero > div { display: grid; grid-template-columns: 1fr minmax(0, 480px); gap: 64px; align-items: end; width: 100%; }
+  .hero .kicker { color: var(--trail); }
+  .hero h1 { margin-top: 16px; max-width: 12ch; font-size: 96px; line-height: 96px; letter-spacing: -0.02em; color: #fff; text-wrap: balance; }
+  .hero .by { margin-top: 24px; font-size: 15px; line-height: 24px; color: #d5d8d3; }
+  .hero .prose { font-size: 16px; line-height: 24px; color: #f1f1ea; }
+  .hero .prose p + p { margin-top: 16px; }
+  .rise > * > * { animation: rise 700ms var(--ease-out) both; animation-delay: calc(300ms + var(--n, 0) * 90ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } }
+
+  main { position: relative; z-index: 3; padding-bottom: 40dvh; pointer-events: none; }
+  main > * { pointer-events: auto; }
+  .card { width: min(560px, calc(100% - 32px)); margin: 60dvh 0 0 64px; padding: 32px; border-radius: 16px; background: rgb(13 15 16 / 0.86); }
+  .day-card { width: min(720px, calc(100% - 32px)); margin-top: 80dvh; }
+  .day-card .kicker { color: var(--trail); }
+  .day-card h2 { margin-top: 8px; font-size: 56px; line-height: 64px; letter-spacing: -0.01em; color: #fff; text-wrap: balance; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 24px; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / 0.14); font-size: 13px; line-height: 16px; }
+  .stats div { display: grid; gap: 4px; }
+  .stats dt { color: #a3a8a4; }
+  .stats dd { margin: 0; color: #f1f1ea; font-variant-numeric: tabular-nums; }
+  .card.prose { display: grid; gap: 28px; font-size: 18px; line-height: 28px; }
+  .card.prose p + p { margin-top: 0; }
+  .verse { color: #fff; }
+  .verse cite { color: #a3a8a4; }
+  /* A shot is an empty stretch of scroll. The screen shows its photo while it passes. */
+  .shot { height: 150dvh; margin-top: 70dvh; pointer-events: none; }
+  .shot + .shot { margin-top: 60dvh; }
+  .credit { font-size: 14px; line-height: 24px; color: #a3a8a4; }
+
+  @media (max-width: 900px) {
+    .hero { padding: 32px 16px; }
+    .hero > div { grid-template-columns: 1fr; gap: 24px; }
+    .hero h1 { font-size: 48px; line-height: 48px; }
+    .card { margin-left: 16px; padding: 24px; }
+    .day-card h2 { font-size: 32px; line-height: 40px; }
+    .fly-read { right: 8px; top: 8px; }
+    .screen figcaption { padding: 64px 16px 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise > * > * { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="map" role="img" aria-label="3D satellite map of the walk to Khopra Ridge"></div>
+<p class="fly-fallback">The 3D map needs WebGL and a network connection. The story and the photos work without it.</p>
+<figure class="screen" id="screen"><button aria-label="Open the photo"></button><figcaption><b></b><span></span></figcaption></figure>
+<div class="fly-read" id="readout" aria-hidden="true"><b></b><span><i></i><i></i><i></i></span></div>
+
+<header class="hero rise">
+  <div>
+    <div>
+      <p class="kicker" style="--n:0" id="dates"></p>
+      <h1 class="serif" style="--n:1" id="title"></h1>
+      <p class="by" style="--n:2">by Kamal Nayan · six days on foot, one cyclone</p>
+    </div>
+    <div class="prose" style="--n:3" id="intro"></div>
+  </div>
+</header>
+
+<main id="story"></main>
+
+<script src="data.js"></script>
+<script src="khopra.js"></script>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+<script src="config.js"></script>
+<script src="flyover.js"></script>
+<script>
+const { D, days, el } = K;
+const desktop = () => innerWidth > 900;
+document.getElementById("dates").textContent = D.dates;
+document.getElementById("title").textContent = D.title;
+K.paras(D.intro, document.getElementById("intro"));
+
+// ---------- Story ----------
+const story = document.getElementById("story");
+const lightbox = K.createLightbox();
+const sections = [];
+const shots = [];
+for (const day of days) {
+  const head = el("section", { class: "card day-card", "data-day": day.n }, story);
+  el("p", { class: "kicker", text: `Day ${day.n} · ${K.dateLabel(day)}` }, head);
+  el("h2", { class: "serif", text: day.route }, head);
+  const dl = el("dl", { class: "stats" }, head);
+  for (const [k, v] of K.dayStats(day)) el("div", { html: `<dt>${k}</dt><dd>${v}</dd>` }, dl);
+  const anchors = [];
+  let prose = null;
+  for (const b of day.blocks) {
+    if (b.p || b.verse) {
+      if (!prose) prose = el("div", { class: "card prose" }, story);
+      if (b.p) el("p", { text: b.p }, prose);
+      else el("blockquote", { class: "verse", lang: "hi", html: b.verse.join("<br>") + `<cite>– ${b.by}</cite>` }, prose);
+    }
+    if (b.photos) {
+      prose = null;
+      const list = b.photos.map((id) => K.photoById[id]);
+      for (let i = 0; i < list.length; i++) {
+        // Two portrait photos share the screen.
+        const pair = list[i].h > list[i].w && list[i + 1] && list[i + 1].h > list[i + 1].w ? [list[i], list[++i]] : [list[i]];
+        const node = el("div", { class: "shot" }, story);
+        el("span", { class: "sr-only", text: pair.map((p) => "Photo: " + p.alt).join(". ") }, node);
+        const shot = { node, pair, day };
+        shots.push(shot);
+        anchors.push({ node, photo: pair[0], pos: Math.min(K.photoPos(pair[0]), K.dayEnd(day)) });
+      }
+    }
+  }
+  let max = 0;
+  for (const a of anchors) a.pos = max = Math.max(max, a.pos);
+  sections.push({ day, head, anchors });
+}
+const endCard = el("section", { class: "card prose", id: "end" }, story);
+K.paras(D.outro, endCard);
+el("p", { class: "credit", text: D.credit }, endCard);
+
+// ---------- Screen ----------
+const screen = document.getElementById("screen");
+const screenBtn = screen.querySelector("button");
+const [capName, capMeta] = [screen.querySelector("b"), screen.querySelector("figcaption span")];
+let onScreen = null;
+function mount(shot) {
+  if (shot === onScreen) return;
+  onScreen = shot;
+  screen.querySelectorAll("img").forEach((n) => n.remove());
+  if (!shot) return;
+  const view = innerWidth / shot.pair.length / innerHeight;
+  for (const p of shot.pair) {
+    const img = K.photoImg(p, { size: "l", lazy: false });
+    // Fill the screen only when the crop is small. If not, show the full photo.
+    const ratio = p.w / p.h;
+    if (Math.max(view / ratio, ratio / view) > 1.3) img.className = "fit";
+    screen.insertBefore(img, screenBtn);
+  }
+  const p = shot.pair[0];
+  capName.textContent = p.caption || p.alt;
+  capMeta.textContent = `Day ${shot.day.n} · ${K.num(K.ft(p.ele))} ft`;
+  screenBtn.setAttribute("aria-label", "Open photo: " + p.alt);
+  // Load the next photo early, so the next fade has no gap.
+  const next = shots[shots.indexOf(shot) + 1];
+  if (next) for (const q of next.pair) new Image().src = K.src(q, "l");
+}
+screenBtn.onclick = () => onScreen && lightbox.open(onScreen.pair[0].id);
+
+// ---------- Map ----------
+const fly = Flyover.create({
+  container: "map",
+  style: "mapbox://styles/mapbox/satellite-v9",
+  zoom: 13.9, pitch: 64, exaggeration: 1.3,
+  fog: { range: [0.8, 9], color: "#dfe6ea", "high-color": "#3d6fb5", "horizon-blend": 0.12, "space-color": "#0b1020", "star-intensity": 0.1 },
+  onReady: () => update(),
+});
+
+// ---------- Scroll ----------
+const readout = document.getElementById("readout");
+const [rName, rAlt, rKm, rClock] = [readout.querySelector("b"), ...readout.querySelectorAll("i")];
+function update() {
+  const vh = innerHeight, mid = vh * 0.5;
+
+  // The photo fades in while its stretch of scroll passes the middle of the screen.
+  let best = null, bestO = 0;
+  for (const shot of shots) {
+    const r = shot.node.getBoundingClientRect();
+    if (r.bottom < -vh || r.top > 2 * vh) continue;
+    const q = (mid - r.top) / r.height;
+    const o = K.clamp(q / 0.22) * K.clamp((1 - q) / 0.22);
+    if (o > bestO) { bestO = o; best = shot; }
+  }
+  if (best) mount(best);
+  screen.style.opacity = bestO.toFixed(3);
+  screen.style.visibility = bestO > 0.001 ? "visible" : "hidden";
+  screen.style.pointerEvents = bestO > 0.6 ? "auto" : "none";
+
+  let s = null;
+  for (const sec of sections) if (sec.head.getBoundingClientRect().top < vh * 0.7) s = sec;
+  readout.toggleAttribute("data-on", !!s && bestO < 0.5);
+  fly.setOrbit(!s);
+  if (!s) {
+    fly.setTarget({ ...fly.HOME, zoom: desktop() ? 12.4 : 11.6 });
+    fly.paint(-1, 0, null);
+    return;
+  }
+  const day = s.day, next = sections[day.n + 1];
+  const stops = [{ y: s.head.getBoundingClientRect().top, pos: 0, photo: null }];
+  for (const a of s.anchors) { const b = a.node.getBoundingClientRect(); stops.push({ y: b.top + b.height / 2, pos: a.pos, photo: a.photo }); }
+  stops.push({ y: (next ? next.head : document.getElementById("end")).getBoundingClientRect().top, pos: K.dayEnd(day), photo: null });
+  const { pos, near } = fly.between(stops, mid);
+  const w = fly.sceneAt(day, pos);
+  fly.setTarget(w.tr ? { ...w.camera, zoom: desktop() ? fly.zoom : fly.zoom - 0.6 } : w.camera);
+  fly.paint(day.n, w.progress, near.photo, [w.lng, w.lat]);
+  rName.textContent = `Day ${day.n} · ${day.from} → ${day.to}`;
+  rAlt.textContent = K.num(K.ft(w.ele)) + " ft";
+  rKm.textContent = w.tr ? (w.d / 1000).toFixed(1) + " km" : "";
+  rClock.textContent = w.tr ? K.clockAt(w.tr, w.sec) : "";
+}
+K.onScroll(update);
+</script>
+</body>
+</html>

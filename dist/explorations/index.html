@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>AbcTrek explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Three layout explorations for the Annapurna Base Camp trek site that keep its core principles.">
+<link rel="stylesheet" href="/explorations/layouts/trek.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --color-paper: var(--paper);
+    --color-ink: var(--ink);
+    --color-text: var(--text);
+    --color-muted: var(--muted);
+  }
+  :root {
+    --surface-muted: var(--paper-2);
+    --surface-subtle: #e6e5dc;
+    --border-default: var(--hairline);
+  }
+
+  /* Vignette primitives: a muted stage, a white mini-surface, a text bar. */
+  .vg { height: 128px; background: var(--surface-muted); border-bottom: 1px solid var(--border-default); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .vg-card { background: white; border: 1px solid var(--border-default); border-radius: 4px; box-shadow: var(--shadow-card); }
+  .vg-bar { background: var(--surface-subtle); border-radius: 2px; height: 6px; }
+
+  .tile { display: block; overflow: hidden; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); }
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  }
+</style>
+</head>
+<body class="bg-paper">
+<main class="mx-auto max-w-[960px] px-8 py-24">
+  <h1 class="serif text-[48px] leading-[56px] text-ink">AbcTrek layout explorations</h1>
+  <p class="mt-4 max-w-[60ch] text-[17px] leading-7">Each version changes the layout and keeps the five principles of the <a href="/" class="text-[var(--trail-ink)] underline underline-offset-4">live site</a>.</p>
+
+  <ol class="mt-8 grid max-w-[60ch] gap-2 text-[15px] leading-6">
+    <li><span class="tabular text-muted">1</span>&nbsp;&nbsp;The route is the spine: where you read is where you are on the trail.</li>
+    <li><span class="tabular text-muted">2</span>&nbsp;&nbsp;Photos lead and the text supports them.</li>
+    <li><span class="tabular text-muted">3</span>&nbsp;&nbsp;Each photo belongs to a place on the map.</li>
+    <li><span class="tabular text-muted">4</span>&nbsp;&nbsp;A quiet palette, a serif for display, and one accent: the trail green.</li>
+    <li><span class="tabular text-muted">5</span>&nbsp;&nbsp;Motion follows the reader and stops for reduced motion.</li>
+  </ol>
+
+  <div class="mt-16 grid grid-cols-3 gap-4">
+    <!-- 01 Altitude line: readout + climbing profile in a bottom bar. -->
+    <a class="tile" href="/explorations/layouts/01.html">
+      <div class="vg">
+        <div class="vg-card flex w-[220px] items-center gap-2 px-2 py-2">
+          <div class="grid w-12 gap-1"><span class="vg-bar w-8"></span><span class="vg-bar h-2 w-12"></span></div>
+          <svg viewBox="0 0 136 40" class="h-10 flex-1" aria-hidden="true">
+            <path d="M0 34 L16 36 L32 30 L56 28 L80 20 L96 6 L104 4 L116 22 L136 30 L136 40 L0 40 Z" fill="var(--surface-muted)"/>
+            <path d="M0 34 L16 36 L32 30 L56 28 L80 20 L96 6 L104 4 L116 22 L136 30" fill="none" stroke="var(--map-route)" stroke-width="1.5"/>
+            <circle cx="80" cy="20" r="3" fill="var(--trail)"/>
+          </svg>
+        </div>
+      </div>
+      <div class="p-6">
+        <p class="kicker text-muted">Version 01</p>
+        <h2 class="serif mt-2 text-[24px] leading-8 text-ink">Altitude line</h2>
+      </div>
+    </a>
+
+    <!-- 02 Pinned to the map: a story card over a map, a polaroid on a pin. -->
+    <a class="tile" href="/explorations/layouts/02.html">
+      <div class="vg">
+        <div class="vg-card relative h-24 w-[220px] bg-[var(--surface-muted)]">
+          <div class="vg-card absolute bottom-2 left-2 top-2 grid w-16 content-start gap-1 p-2">
+            <span class="vg-bar w-8"></span><span class="vg-bar w-12"></span><span class="vg-bar w-10"></span>
+          </div>
+          <div class="absolute left-[128px] top-4 w-12 rounded-sm bg-white p-1" style="box-shadow: var(--shadow-card)"><span class="block h-6 rounded-[2px] bg-[var(--surface-subtle)]"></span></div>
+          <span class="absolute left-[144px] top-[64px] size-2 rounded-full bg-[var(--pin)]"></span>
+        </div>
+      </div>
+      <div class="p-6">
+        <p class="kicker text-muted">Version 02</p>
+        <h2 class="serif mt-2 text-[24px] leading-8 text-ink">Pinned to the map</h2>
+      </div>
+    </a>
+
+    <!-- 03 Contact sheet: a map panel beside a grid of frames. -->
+    <a class="tile" href="/explorations/layouts/03.html">
+      <div class="vg">
+        <div class="vg-card flex h-24 w-[220px] gap-2 p-2">
+          <div class="w-16 rounded-[2px] bg-[var(--surface-muted)]"></div>
+          <div class="grid flex-1 content-start gap-1">
+            <span class="vg-bar w-16"></span>
+            <div class="mt-1 grid grid-cols-4 gap-1">
+              <span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span><span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span><span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span><span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span>
+              <span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span><span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span><span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span><span class="aspect-square rounded-[1px] bg-[var(--surface-subtle)]"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="p-6">
+        <p class="kicker text-muted">Version 03</p>
+        <h2 class="serif mt-2 text-[24px] leading-8 text-ink">Contact sheet</h2>
+      </div>
+    </a>
+  </div>
+</main>
+</body>
+</html>

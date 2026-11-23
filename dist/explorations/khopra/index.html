@@ -1,0 +1,157 @@
+<!-- Standalone exploration — not wired into the site.
+     Subject: the ABC trek idea, with the Khopra Ridge walk. Five versions share
+     one data file (GPS tracks, photo places, terrain) and one map engine.
+     01 Trail — the story scrolls, the map follows.
+     02 Altitude — the climb is the spine.
+     03 Day player — press play on each day.
+     04 Flyover — a 3D camera follows the walker.
+     05 Reel — full-screen photos with a small map panel.
+     06 to 08 — three extensions of 04 with Mapbox: Cut, Side by side, Scenes. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Five versions of the trek story idea, built with the Khopra Ridge photos and GPS tracks.">
+<link rel="stylesheet" href="khopra.css">
+<style>
+  main { max-width: 1184px; margin: 0 auto; padding: 96px 32px 128px; }
+  h1 { font-size: 48px; line-height: 56px; letter-spacing: -0.01em; color: var(--ink); }
+  .lead { margin-top: 16px; max-width: 62ch; }
+  .rules { display: grid; gap: 8px; margin-top: 32px; max-width: 62ch; font-size: 15px; line-height: 24px; }
+  .rules li { display: grid; grid-template-columns: 24px 1fr; }
+  .rules span { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 24px; margin-top: 64px; }
+  .tile { grid-column: span 2; display: grid; align-content: start; border-radius: 16px; background: var(--card); box-shadow: var(--shadow-card); overflow: hidden; }
+  .tile:nth-child(-n + 2) { grid-column: span 3; }
+  .tile img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 0; border-bottom: 1px solid var(--hairline); }
+  .tile div { display: grid; gap: 8px; padding: 24px; }
+  .tile .kicker { color: var(--muted); }
+  .tile h2 { font-size: 24px; line-height: 32px; color: var(--ink); }
+  .tile h2 a { text-decoration: none; }
+  .tile p { font-size: 15px; line-height: 24px; }
+  .tile small { font-size: 13px; line-height: 16px; color: var(--muted); }
+  .more { margin-top: 96px; font-size: 32px; line-height: 40px; color: var(--ink); }
+  .grid--three { margin-top: 32px; }
+  .grid--three .tile:nth-child(-n + 2) { grid-column: span 2; }
+  .notes { margin-top: 64px; max-width: 62ch; font-size: 15px; line-height: 24px; }
+  .notes h2 { font-size: 24px; line-height: 32px; color: var(--ink); }
+  .notes ul { display: grid; gap: 8px; margin-top: 16px; padding-left: 16px; list-style: disc; }
+  .notes a, .lead a { color: var(--trail-ink); text-underline-offset: 4px; }
+  @media (hover: hover) and (pointer: fine) {
+    .tile h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  }
+  @media (max-width: 900px) {
+    main { padding: 64px 16px 96px; }
+    h1 { font-size: 40px; line-height: 48px; }
+    .grid { grid-template-columns: 1fr; }
+    .tile, .tile:nth-child(-n + 2), .grid--three .tile:nth-child(-n + 2) { grid-column: auto; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="serif">Khopra Ridge explorations</h1>
+  <p class="lead">Five versions of the idea behind the <a href="/">Annapurna Base Camp site</a>: a header, then day 0 to day 6, with each day's walk on the map and the photos at their places. Each version uses the same words, 83 photos, and eight GPS tracks.</p>
+
+  <ol class="rules">
+    <li><span>1</span>The route is the spine: where you read is where you are on the trail.</li>
+    <li><span>2</span>Each photo belongs to a place on the map.</li>
+    <li><span>3</span>The numbers are real: distance, climb, altitude, and clock come from the watch.</li>
+    <li><span>4</span>A quiet palette, a serif for display, and one accent: the trail green.</li>
+    <li><span>5</span>Motion follows the reader and stops for reduced motion.</li>
+  </ol>
+
+  <div class="grid">
+    <article class="tile">
+      <img src="img/thumbs/01.jpg" alt="Version 01: a story column beside a relief map with the trail" width="720" height="450">
+      <div>
+        <p class="kicker">Version 01</p>
+        <h2 class="serif"><a href="01.html">Trail</a></h2>
+        <p>The original idea with real GPS. The story scrolls in a column and the map stays. The walker moves to the place of the photo that you read.</p>
+        <small>Header: the route draws itself on the map.</small>
+      </div>
+    </article>
+    <article class="tile">
+      <img src="img/thumbs/02.jpg" alt="Version 02: the title above an altitude line of the whole walk" width="720" height="450">
+      <div>
+        <p class="kicker">Version 02</p>
+        <h2 class="serif"><a href="02.html">Altitude</a></h2>
+        <p>The climb is the spine. Each day shows its altitude line, and a thin line ties each photo to its point on the climb. A map plate gives the place.</p>
+        <small>Header: the altitude line of the six days draws itself.</small>
+      </div>
+    </article>
+    <article class="tile">
+      <img src="img/thumbs/03.jpg" alt="Version 03: a black and white photo of Dhaulagiri above the title" width="720" height="450">
+      <div>
+        <p class="kicker">Version 03</p>
+        <h2 class="serif"><a href="03.html">Day player</a></h2>
+        <p>Each day is a player. Press play: the walker follows the track, and the photo of each place shows beside the map.</p>
+        <small>Header: one photo.</small>
+      </div>
+    </article>
+    <article class="tile">
+      <img src="img/thumbs/04.jpg" alt="Version 04: a dark 3D terrain with the green trail" width="720" height="450">
+      <div>
+        <p class="kicker">Version 04</p>
+        <h2 class="serif"><a href="04.html">Flyover</a></h2>
+        <p>The map has depth. A 3D camera follows the walker over the terrain while the story cards scroll past.</p>
+        <small>Header: the camera circles Khopra Ridge. Needs a network connection.</small>
+      </div>
+    </article>
+    <article class="tile">
+      <img src="img/thumbs/05.jpg" alt="Version 05: a full-screen photo with a small map panel below" width="720" height="450">
+      <div>
+        <p class="kicker">Version 05</p>
+        <h2 class="serif"><a href="05.html">Reel</a></h2>
+        <p>The photos lead. Each photo takes the full screen on black. A small panel shows the place, the altitude, and the days before the cyclone.</p>
+        <small>Header: four photos fade in turn.</small>
+      </div>
+    </article>
+  </div>
+
+  <h2 class="serif more">Three extensions of version 04</h2>
+  <p class="lead">Big maps and big pictures. These versions use Mapbox for the 3D terrain, each with a different map style.</p>
+  <div class="grid grid--three">
+    <article class="tile">
+      <img src="img/thumbs/06.jpg" alt="Version 06: a 3D satellite view of the trail to Khopra Ridge" width="720" height="450">
+      <div>
+        <p class="kicker">Version 06 · satellite</p>
+        <h2 class="serif"><a href="06.html">Cut</a></h2>
+        <p>The map and the photos both take the full screen. The camera flies to the next place, then the photo of that place fades in over the map.</p>
+        <small>Header: the camera circles Khopra Ridge.</small>
+      </div>
+    </article>
+    <article class="tile">
+      <img src="img/thumbs/07.jpg" alt="Version 07: a grey 3D terrain map on the left and the story with a photo on the right" width="720" height="450">
+      <div>
+        <p class="kicker">Version 07 · grey terrain</p>
+        <h2 class="serif"><a href="07.html">Side by side</a></h2>
+        <p>Two tall parts: a grey 3D terrain map and a column of photos. Each photo takes the full width of its column, and the camera follows the walker to its place.</p>
+        <small>Header: the title beside the turning map.</small>
+      </div>
+    </article>
+    <article class="tile">
+      <img src="img/thumbs/08.jpg" alt="Version 08: a dusk satellite view with small photos that stand on the trail" width="720" height="450">
+      <div>
+        <p class="kicker">Version 08 · satellite at dusk</p>
+        <h2 class="serif"><a href="08.html">Scenes</a></h2>
+        <p>Each day has a full-screen map scene, where a small photo stands up at each place. Then the photos of the day follow, edge to edge.</p>
+        <small>Header: the camera circles Khopra Ridge.</small>
+      </div>
+    </article>
+  </div>
+
+  <section class="notes">
+    <h2 class="serif">How the data works</h2>
+    <ul>
+      <li>The photos have no capture time and no GPS position. Each photo has a place by hand: its day, its track, and its order. See <code>scripts/khopra/content.mjs</code>.</li>
+      <li>Versions 01 to 05 use no paid map service. The build script draws the relief and the contour lines from open terrain data. Versions 06 to 08 use Mapbox.</li>
+      <li>Day 0 and the jeep rides have no GPS track. The maps show them as dashed lines.</li>
+      <li>The short photo descriptions are new. The story text is from the blog post, word for word.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

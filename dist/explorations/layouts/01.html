@@ -1,0 +1,232 @@
+<!-- Standalone exploration — not wired into the site.
+     Subject: AbcTrek layouts. Three versions keep the same five principles:
+     the route is the spine, photos lead, each photo has a place, a quiet palette
+     with one accent, and motion that follows the reader.
+     01 Altitude line — the climb is the story; a fixed altimeter fills as you read.
+     02 Pinned to the map — the map is the page; story cards float over it.
+     03 Contact sheet — browse in any order; each photo flies the map to its spot. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>01 Altitude line — AbcTrek explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="trek.css">
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+  @theme {
+    --color-paper: var(--paper);
+    --color-card: var(--card);
+    --color-ink: var(--ink);
+    --color-text: var(--text);
+    --color-muted: var(--muted);
+    --color-trail: var(--trail);
+    --color-night: var(--night);
+  }
+
+  /* Hero entrance: title, tagline, then byline (first-run moment only). */
+  .rise > * {
+    animation: rise-in 600ms var(--ease-out) both;
+    animation-delay: calc(200ms + var(--n, 0) * 90ms);
+  }
+  @keyframes rise-in {
+    from { opacity: 0; translate: 0 8px; filter: blur(2px); }
+  }
+
+  /* Altimeter and lens appear once the hero has gone. A transition, not a
+     keyframe, so a fast scroll back up reverses it mid-way. */
+  .chrome {
+    opacity: 0;
+    translate: 0 16px;
+    pointer-events: none;
+    transition: opacity 240ms var(--ease-out), translate 240ms var(--ease-out);
+  }
+  .chrome.is-on { opacity: 1; translate: 0 0; pointer-events: auto; }
+
+  .numeral { color: #e4e3d9; font-size: 160px; line-height: 128px; letter-spacing: -0.04em; }
+
+  .photo { display: block; width: 100%; overflow: hidden; border-radius: 4px; background: var(--paper-2); cursor: zoom-in; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .photo.is-active { outline: 2px solid var(--trail); outline-offset: 4px; }
+
+  .profile-tick { position: absolute; top: 0; bottom: 24px; width: 1px; background: var(--hairline); }
+  .profile-day { position: absolute; bottom: 0; translate: -50% 0; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .profile-day.is-current { color: var(--ink); font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rise > * { animation: none; }
+    .chrome { transition: none; }
+  }
+</style>
+</head>
+<body class="bg-paper">
+
+<header id="hero" class="relative h-dvh overflow-hidden bg-night text-white">
+  <img src="../../img/journey/abc-82.jpg" alt="" class="absolute inset-0 size-full object-cover opacity-80">
+  <div class="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-black/60 to-transparent"></div>
+  <div class="rise relative flex flex-col items-center pt-[24dvh] text-center">
+    <h1 class="serif text-[88px] leading-[96px] tracking-[-0.02em] [text-wrap:balance]">Annapurna Base Camp</h1>
+    <p class="kicker mt-6 text-white/75" style="--n:1">To ABC and back in eight days</p>
+    <p class="mt-4 text-[15px] text-white/75" style="--n:2"><em>by</em> Kamal Nayan</p>
+  </div>
+  <p class="absolute inset-x-0 bottom-8 text-center text-[14px] text-white/75 tabular">Kathmandu 1,400 m &nbsp;→&nbsp; Annapurna BC 4,130 m &nbsp;→&nbsp; Syauli Bazaar 1,220 m</p>
+</header>
+
+<main id="days" class="mx-auto max-w-[1056px] px-8 pb-64"></main>
+
+<!-- Round map lens: the trail tip at a close zoom. -->
+<div id="lens" class="chrome fixed right-6 top-6 z-20 size-40 overflow-hidden rounded-full bg-paper" style="box-shadow: var(--shadow-card)"></div>
+
+<!-- Altimeter: the elevation profile of the whole trek. -->
+<div id="altimeter" class="chrome fixed inset-x-6 bottom-4 z-20 flex h-32 items-center gap-8 rounded-2xl bg-card px-8" style="box-shadow: var(--shadow-card)">
+  <div class="w-40 shrink-0">
+    <p class="serif tabular text-[32px] leading-10 text-ink"><span id="readout-alt">1,400</span> <span class="text-[17px] text-muted">m</span></p>
+  </div>
+  <div id="profile" class="relative h-24 flex-1"></div>
+</div>
+
+<script src="trek-data.js"></script>
+<script src="trek.js"></script>
+<script>
+(async function () {
+  const { DAYS, lerp, clamp } = Trek;
+  const model = await Trek.load();
+  const fmt = (m) => (Math.round(m / 10) * 10).toLocaleString("en-US");
+  const photos = Trek.allPhotos();
+
+  // ---------- Chapters ----------
+  const main = document.getElementById("days");
+  DAYS.forEach((day, d) => {
+    const [a, b] = Trek.DAY_STOPS[d];
+    const from = model.stops[a];
+    const to = model.stops[b];
+    const delta = to.alt - from.alt;
+    const section = document.createElement("section");
+    section.className = "day pt-32";
+    section.dataset.day = d;
+    section.innerHTML = `
+      <div class="flex items-end gap-8">
+        <span class="numeral serif tabular" aria-hidden="true">${String(day.n).padStart(2, "0")}</span>
+        <div class="pb-2">
+          <h2 class="serif text-[48px] leading-[56px] text-ink">${day.title}</h2>
+          <p class="tabular mt-2 text-[15px] leading-6">${from.label} ${fmt(from.alt)} m → ${to.label} ${fmt(to.alt)} m
+            <span class="${delta >= 0 ? "text-[var(--trail-ink)]" : "text-muted"}">&nbsp;${delta >= 0 ? "▲" : "▼"} ${fmt(Math.abs(delta))} m</span></p>
+        </div>
+      </div>
+      <div class="prose mt-10 pl-[192px]">${day.paras.map((p) => `<p>${p}</p>`).join("")}</div>
+      <div class="mt-12 grid grid-cols-2 gap-4"></div>`;
+    const grid = section.lastElementChild;
+    if (!day.photos.length) grid.remove();
+    day.photos.forEach(([file, pos, alt], i) => {
+      const wide = i % 3 === 0;
+      const index = photos.findIndex((p) => p.day === d && p.file === file);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `photo ${wide ? "col-span-2 aspect-[16/9]" : "aspect-[3/2]"}`;
+      btn.dataset.len = Trek.photoLen(model, d, pos);
+      btn.setAttribute("aria-label", `Open photo ${i + 1} of day ${day.n}`);
+      btn.innerHTML = `<img src="${Trek.ROOT}img/journey/${file}" alt="${alt}" loading="lazy" decoding="async">`;
+      btn.addEventListener("click", () => Trek.lightbox().open(photos, index));
+      grid.appendChild(btn);
+    });
+    main.appendChild(section);
+  });
+  const sections = [...main.querySelectorAll(".day")];
+  const photoEls = [...main.querySelectorAll(".photo")];
+
+  // ---------- Elevation profile ----------
+  // Each day gets the same width, so the climb is not squeezed by the long descent.
+  const W = 1000;
+  const H = 64;
+  const minAlt = 800;
+  const maxAlt = 4200;
+  const ranges = Trek.DAYS.map((_, d) => Trek.dayRange(model, d));
+  const share = (len) => {
+    const d = Math.max(0, ranges.findIndex(([, b]) => len <= b));
+    const [a, b] = ranges[d];
+    return (d + clamp((len - a) / (b - a || 1))) / ranges.length;
+  };
+  const px = (len) => share(len) * W;
+  const py = (alt) => H - 4 - ((alt - minAlt) / (maxAlt - minAlt)) * (H - 8);
+  let line = "";
+  for (let i = 0; i <= 200; i++) {
+    const len = (i / 200) * model.total;
+    line += (i ? "L" : "M") + px(len).toFixed(1) + " " + py(Trek.altitudeAt(model, len)).toFixed(1);
+  }
+  const area = `${line}L${W} ${H}L0 ${H}Z`;
+  const profile = document.getElementById("profile");
+  profile.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="absolute inset-x-0 top-0 h-[calc(100%-24px)] w-full">
+      <defs><clipPath id="done"><rect id="done-rect" width="0" height="${H}"/></clipPath></defs>
+      <path d="${area}" fill="var(--paper-2)"/>
+      <path d="${line}" fill="none" stroke="var(--map-route)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+      <g clip-path="url(#done)">
+        <path d="${area}" fill="var(--trail)" fill-opacity="0.24"/>
+        <path d="${line}" fill="none" stroke="var(--trail)" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      </g>
+    </svg>
+    <span id="photo-mark" class="absolute top-0 hidden h-[calc(100%-24px)] w-px bg-[var(--trail-ink)]"></span>
+    <span id="marker" class="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--trail)]" style="box-shadow: var(--shadow-card)"></span>`;
+  const dayLabels = ranges.map((_, d) => {
+    if (d) profile.insertAdjacentHTML("beforeend", `<span class="profile-tick" style="left:${(d / ranges.length) * 100}%"></span>`);
+    profile.insertAdjacentHTML("beforeend", `<span class="profile-day tabular" style="left:${((d + 0.5) / ranges.length) * 100}%">${d + 1}</span>`);
+    return profile.lastElementChild;
+  });
+  const doneRect = document.getElementById("done-rect");
+  const marker = document.getElementById("marker");
+  const photoMark = document.getElementById("photo-mark");
+  const plotHeight = () => profile.clientHeight - 24;
+
+  // ---------- Lens ----------
+  const lens = Trek.createMap(document.getElementById("lens"), model, { labels: false });
+
+  const hero = document.getElementById("hero");
+  const chrome = document.querySelectorAll(".chrome");
+  const readoutAlt = document.getElementById("readout-alt");
+  let activePhoto = null;
+  let first = true;
+
+  Trek.onScrollFrame(() => {
+    const { index, fraction } = Trek.readingPosition(sections, 0.5);
+    const range = Trek.dayRange(model, index);
+    const len = lerp(range[0], range[1], fraction);
+    const alt = Trek.altitudeAt(model, len);
+
+    chrome.forEach((el) => el.classList.toggle("is-on", hero.getBoundingClientRect().bottom < innerHeight * 0.5));
+
+    lens.setProgress(len, range);
+    lens.look({ len, zoom: 3.5 });
+    if (first) {
+      lens.jump();
+      first = false;
+    }
+
+    doneRect.setAttribute("width", px(len));
+    marker.style.left = share(len) * 100 + "%";
+    marker.style.top = (py(alt) / H) * plotHeight() + "px";
+    readoutAlt.textContent = fmt(alt);
+    dayLabels.forEach((el, d) => el.classList.toggle("is-current", d === index));
+
+    // The photo nearest the reading line gets a mark on the profile.
+    let best = null;
+    let bestD = innerHeight * 0.4;
+    photoEls.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      const dist = Math.abs(r.top + r.height / 2 - innerHeight / 2);
+      if (dist < bestD) {
+        bestD = dist;
+        best = el;
+      }
+    });
+    if (best !== activePhoto) {
+      activePhoto?.classList.remove("is-active");
+      best?.classList.add("is-active");
+      activePhoto = best;
+    }
+    photoMark.classList.toggle("hidden", !best);
+    if (best) photoMark.style.left = share(+best.dataset.len) * 100 + "%";
+  });
+})();
+</script>
+</body>
+</html>

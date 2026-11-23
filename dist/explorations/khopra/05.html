@@ -1,0 +1,239 @@
+<!-- Standalone exploration — not wired into the site.
+     05 Reel — the photos lead. Each photo takes the full screen on black, and
+     the words sit between them. A small panel at the bottom shows the place on
+     the map, the altitude on the day's climb, and the days left before the cyclone. -->
+<!doctype html>
+<html lang="en">
+<head>
+<title>05 Reel — Khopra Ridge explorations</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="khopra.css">
+<style>
+  html { background: #0d0f10; color: var(--night-text); }
+  :focus-visible { outline-color: var(--trail); }
+
+  /* ---------- Header: four photos fade in turn ---------- */
+  .hero { position: relative; height: 100dvh; min-height: 560px; overflow: hidden; background: #000; }
+  .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1600ms ease; }
+  .hero img[data-on] { opacity: 1; }
+  .hero::after { content: ""; position: absolute; inset: 40% 0 0 0; background: linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.5) 45%, rgb(0 0 0 / 0.85)); }
+  .hero-text { position: absolute; z-index: 1; left: 64px; right: 64px; bottom: 64px; display: grid; grid-template-columns: 1fr minmax(0, 480px); gap: 64px; align-items: end; }
+  .hero .kicker { color: var(--trail); }
+  .hero h1 { margin-top: 16px; font-size: 80px; line-height: 88px; letter-spacing: -0.015em; color: #fff; text-wrap: balance; max-width: 12ch; }
+  .hero .by { margin-top: 16px; font-size: 15px; line-height: 24px; color: #c9cdc9; }
+  .hero .prose { color: #e3e6e1; font-size: 16px; line-height: 24px; }
+  .hero .prose p + p { margin-top: 16px; }
+  .rise > * { animation: rise 700ms var(--ease-out) both; animation-delay: calc(300ms + var(--n, 0) * 90ms); }
+  @keyframes rise { from { opacity: 0; translate: 0 8px; } }
+
+  /* ---------- Frames ---------- */
+  main { padding-bottom: 160px; }
+  .title { display: grid; place-content: center; justify-items: center; gap: 16px; min-height: 100dvh; padding: 96px 32px 200px; text-align: center; }
+  .title .kicker { color: var(--trail); }
+  .title h2 { font-size: 64px; line-height: 72px; letter-spacing: -0.01em; color: #f6f6ef; text-wrap: balance; max-width: 16ch; }
+  .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 40px; margin-top: 16px; font-size: 13px; line-height: 16px; }
+  .stats div { display: grid; gap: 4px; }
+  .stats dt { color: var(--night-muted); }
+  .stats dd { margin: 0; color: #f1f1ea; font-variant-numeric: tabular-nums; }
+  .words { display: grid; gap: 28px; max-width: 640px; margin: 0 auto; padding: 128px 32px; font-family: var(--serif); font-size: 22px; line-height: 36px; color: #e3e6e1; text-wrap: pretty; }
+  .words .verse { color: #f6f6ef; font-size: 24px; line-height: 40px; }
+  .words .verse cite { color: var(--night-muted); }
+  .frame { display: flex; justify-content: center; align-items: center; gap: 16px; height: 100dvh; padding: 32px 32px 168px; }
+  .frame button { display: block; height: 100%; min-width: 0; flex: 0 1 auto; transition: scale 150ms var(--ease-out); }
+  .frame button:active { scale: 0.99; }
+  .frame img { width: auto; height: 100%; max-width: 100%; object-fit: contain; }
+  .frame + .frame { margin-top: 0; }
+  .end .credit { font-family: var(--sans); font-size: 14px; line-height: 24px; color: var(--night-muted); }
+
+  /* ---------- Panel ---------- */
+  .hud { position: fixed; z-index: 3; inset: auto 0 0 0; display: grid; grid-template-columns: 216px minmax(0, 1fr) 280px; gap: 32px; align-items: end; padding: 48px 32px 24px; background: linear-gradient(to bottom, transparent, rgb(13 15 16 / 0.9) 40%, #0d0f10); pointer-events: none; opacity: 0; translate: 0 16px; transition: opacity 250ms var(--ease-out), translate 250ms var(--ease-out); }
+  .hud[data-on] { opacity: 1; translate: 0; }
+  .hud .kmap { height: 120px; border-radius: 8px; box-shadow: 0 0 0 1px var(--night-hairline); }
+  .hud-info { display: grid; gap: 4px; padding-bottom: 8px; font-size: 13px; line-height: 16px; color: var(--night-muted); }
+  .hud-info b { font-family: var(--serif); font-weight: 400; font-size: 24px; line-height: 32px; color: #f6f6ef; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-info span { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .hud-info .storm { color: #e58a55; }
+  .hud-profile { height: 88px; padding-bottom: 8px; }
+  .hud-profile svg { display: block; overflow: visible; }
+  .hud-profile .line { fill: none; stroke: var(--night-text); stroke-width: 1.5; opacity: 0.7; }
+  .hud-profile .area { fill: var(--night-text); opacity: 0.1; }
+  .hud-profile .here { fill: var(--trail); stroke: #0d0f10; stroke-width: 2; }
+  .hud-profile text { font-family: var(--sans); font-size: 11px; fill: var(--night-muted); font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 900px) {
+    .hero-text { left: 16px; right: 16px; bottom: 32px; grid-template-columns: 1fr; gap: 24px; }
+    .hero h1 { font-size: 44px; line-height: 48px; }
+    .title h2 { font-size: 40px; line-height: 48px; }
+    .words { padding: 96px 16px; font-size: 20px; line-height: 32px; }
+    .frame { height: auto; min-height: 0; padding: 8px 0; flex-direction: column; }
+    .frame button { height: auto; width: 100%; }
+    .frame img { width: 100%; height: auto; }
+    .hud { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 32px 16px 16px; }
+    .hud .kmap { height: 72px; }
+    .hud-profile { display: none; }
+    .hud-info b { font-size: 16px; line-height: 24px; }
+    main { padding-bottom: 128px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rise > * { animation: none; }
+    .hero img, .hud { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header class="hero" id="hero">
+  <div class="hero-text rise">
+    <div>
+      <p class="kicker" style="--n:0" id="dates"></p>
+      <h1 class="serif" style="--n:1" id="title"></h1>
+      <p class="by" style="--n:2">by Kamal Nayan · 83 photos, shot on a Ricoh GR IV</p>
+    </div>
+    <div class="prose" style="--n:3" id="intro"></div>
+  </div>
+</header>
+
+<main id="story"></main>
+
+<aside class="hud" id="hud" aria-hidden="true">
+  <div id="hudMap"></div>
+  <div class="hud-info tabular"><b id="hudName"></b><span><i id="hudAlt" style="font-style:normal"></i><i id="hudStorm" style="font-style:normal"></i></span></div>
+  <div class="hud-profile" id="hudProfile"></div>
+</aside>
+
+<script src="data.js"></script>
+<script src="khopra.js"></script>
+<script>
+const { D, days, el, svgEl } = K;
+document.getElementById("dates").textContent = D.dates;
+document.getElementById("title").textContent = D.title;
+K.paras(D.intro, document.getElementById("intro"));
+
+// ---------- Header ----------
+const hero = document.getElementById("hero");
+const heroShots = ["R0003138", "R0002949", "R0003097", "R0002778"].map((id, i) => {
+  const p = K.photoById[id];
+  const img = el("img", { src: K.src(p, "l"), alt: i === 0 ? p.alt : "", "aria-hidden": i === 0 ? "false" : "true" });
+  if (i === 0) { img.setAttribute("data-on", ""); img.fetchPriority = "high"; }
+  else img.loading = "lazy";
+  hero.prepend(img);
+  return img;
+});
+if (!K.REDUCED) {
+  let n = 0;
+  setInterval(() => {
+    if (document.hidden || scrollY > innerHeight) return;
+    heroShots[n].removeAttribute("data-on");
+    n = (n + 1) % heroShots.length;
+    heroShots[n].setAttribute("data-on", "");
+  }, 5000);
+}
+
+// ---------- Frames ----------
+const story = document.getElementById("story");
+const lightbox = K.createLightbox();
+const frames = []; // Each frame knows its day and its first photo.
+for (const day of days) {
+  const title = el("section", { class: "title", "data-day": day.n }, story);
+  el("p", { class: "kicker", text: `Day ${day.n} · ${K.dateLabel(day)}` }, title);
+  el("h2", { class: "serif", text: day.route }, title);
+  const dl = el("dl", { class: "stats" }, title);
+  for (const [k, v] of K.dayStats(day)) el("div", { html: `<dt>${k}</dt><dd>${v}</dd>` }, dl);
+  frames.push({ node: title, day, photo: null });
+
+  let words = null;
+  for (const b of day.blocks) {
+    if (b.p || b.verse) {
+      if (!words) words = el("div", { class: "words" }, story);
+      if (b.p) el("p", { text: b.p }, words);
+      else el("blockquote", { class: "verse", lang: "hi", html: b.verse.join("<br>") + `<cite>– ${b.by}</cite>` }, words);
+    }
+    if (b.photos) {
+      words = null;
+      const list = b.photos.map((id) => K.photoById[id]);
+      for (let i = 0; i < list.length; i++) {
+        // Two portrait photos share a frame.
+        const pair = list[i].h > list[i].w && list[i + 1] && list[i + 1].h > list[i + 1].w ? [list[i], list[++i]] : [list[i]];
+        const frame = el("div", { class: "frame" }, story);
+        for (const p of pair) {
+          const btn = el("button", { "aria-label": "Open photo: " + p.alt }, frame);
+          btn.appendChild(K.photoImg(p, { size: "auto", sizes: pair.length > 1 ? "50vw" : "100vw" }));
+          btn.onclick = () => lightbox.open(p.id);
+        }
+        frames.push({ node: frame, day, photo: pair[0] });
+      }
+    }
+  }
+}
+const end = el("div", { class: "words end" }, story);
+K.paras(D.outro, end);
+el("p", { class: "credit", text: D.credit }, end);
+
+// ---------- Panel ----------
+const hud = document.getElementById("hud");
+const map = K.createMap(document.getElementById("hudMap"), { theme: "dark", peaks: false, places: false });
+const routes = K.drawRoutes(map);
+const tip = map.addMarker(K.pokhara.x, K.pokhara.y, el("div", { class: "kmap-tip" }));
+const hudName = document.getElementById("hudName"), hudAlt = document.getElementById("hudAlt"), hudStorm = document.getElementById("hudStorm");
+const profileHost = document.getElementById("hudProfile");
+let profile = null, profileDay = null;
+
+function drawProfile(day) {
+  profileHost.textContent = "";
+  profile = null;
+  const tr = day.tracks.main;
+  if (!tr || !profileHost.clientWidth) return;
+  const w = profileHost.clientWidth, h = 56;
+  const svg = svgEl("svg", { width: w, height: 80, viewBox: `0 0 ${w} 80` }, profileHost);
+  const g = svgEl("g", { transform: "translate(0 4)" }, svg);
+  const p = K.profile(tr, w, h, [tr.min - 40, tr.max + 40]);
+  svgEl("path", { class: "area", d: p.area }, g);
+  svgEl("path", { class: "line", d: p.line }, g);
+  svgEl("text", { x: 0, y: h + 18 }, g).textContent = K.num(K.ft(tr.pts[0][2])) + " ft";
+  svgEl("text", { x: w, y: h + 18, "text-anchor": "end" }, g).textContent = K.num(K.ft(tr.pts.at(-1)[2])) + " ft";
+  const here = svgEl("circle", { class: "here", r: 5, cx: -20, cy: 0 }, g);
+  profile = { set(t, ele) { here.setAttribute("cx", p.x(t)); here.setAttribute("cy", p.y(K.clamp(ele, tr.min - 40, tr.max + 40))); } };
+}
+
+// The cyclone alert came on 29 October, day 5 of the walk.
+const stormText = (n) => (n >= 5 ? "Cyclone alert" : `Cyclone alert in ${5 - n} ${5 - n === 1 ? "day" : "days"}`);
+
+let active = null;
+function show(frame) {
+  if (frame === active) return;
+  active = frame;
+  const day = frame.day, p = frame.photo;
+  if (day !== profileDay) {
+    profileDay = day;
+    drawProfile(day);
+    for (const d of days) for (const key in d.tracks) routes.walked[d.n + key].setAttribute("d", d.n === day.n ? K.pathD(d.tracks[key]) : "");
+  }
+  const start = day.tracks.main ? K.at(day.tracks.main, 0) : { x: K.pokhara.x, y: K.pokhara.y, ele: 822 };
+  const x = p ? p.x : start.x, y = p ? p.y : start.y, ele = p ? p.ele : start.ele;
+  tip.x = x;
+  tip.y = y;
+  const k = day.n === 0 ? 0.12 : 0.55;
+  map.flyTo({ k, x: x - map.el.clientWidth / 2 / k, y: y - map.el.clientHeight / 2 / k }, 700);
+  hudName.textContent = p ? `Day ${day.n} · ${p.caption || p.alt}` : `Day ${day.n} · ${day.from} → ${day.to}`;
+  hudAlt.textContent = K.num(K.ft(ele)) + " ft" + (p && p.track === "eve" ? " · evening stroll" : p && p.track ? ` · ${(p.t * day.tracks.main.km).toFixed(1)} km` : "");
+  hudStorm.textContent = stormText(day.n);
+  hudStorm.className = day.n >= 5 ? "storm" : "";
+  if (profile) profile.set(p && p.track === "main" ? p.t : p && p.track === "eve" ? 1 : 0, ele);
+}
+
+function update() {
+  const mid = innerHeight * 0.45;
+  hud.toggleAttribute("data-on", frames[0].node.getBoundingClientRect().top < innerHeight * 0.7);
+  // The frame that holds the line, or the last frame above it.
+  let best = null;
+  for (const f of frames) {
+    if (f.node.getBoundingClientRect().top < mid) best = f;
+    else break;
+  }
+  if (best) show(best);
+}
+K.onScroll(update);
+addEventListener("resize", () => { if (profileDay) { drawProfile(profileDay); const a = active; active = null; if (a) show(a); } });
+</script>
+</body>
+</html>
